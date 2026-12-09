@@ -1,1 +1,68 @@
+# OS & Editors
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python & uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ML / Research Large Artifacts
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.h5
+*.hdf5
+*.pkl
+*.joblib
+*.npy
+*.npz
+*.parquet
+wandb/
+mlruns/
+lightning_logs/
+tensorboard/
+05_Code/data/
+05_Code/outputs/
+05_Code/checkpoints/
+07_Results/raw/
+
+# Literature PDFs (avoid bloating git history; manage PDFs in Zotero/cloud if large)
+01_Literature/pdfs/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
