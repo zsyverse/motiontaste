@@ -1,10 +1,25 @@
 [project]
 name = "motiontaste"
 version = "0.1.0"
-description = "Research codebase for motiontaste"
+description = "Research codebase for MotionTaste (ms-swift SFT + verl Agentic GRPO)"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# GPU 集群安装用：按阶段选择，避免 SFT 与 RL 推理引擎依赖冲突
+sft = [
+    "ms-swift>=3.3",
+    "deepspeed>=0.16",
+    "peft>=0.14",
+]
+rl = [
+    "verl>=0.3",
+    "vllm>=0.8",
+    "ray>=2.40",
+]
 
 [dependency-groups]
 dev = [

@@ -1,0 +1,44 @@
+# ms-swift 全参 SFT 配置：Qwen3.5-9B 多模态多轮工具调用（支持长上下文序列并行）
+# 用法：NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml
+
+model: Qwen/Qwen3.5-9B
+train_type: full
+torch_dtype: bfloat16
+
+dataset:
+  - data/sft_train.jsonl
+val_dataset:
+  - data/sft_val.jsonl
+split_dataset_ratio: 0.0
+
+# 长视频续写段（含 Reference Code + 多帧锚点图）需更长上下文与序列并行
+max_length: 32768
+truncation_strategy: delete
+sequence_parallel_size: 2
+freeze_vit: true
+freeze_aligner: false
+
+# 全参微调建议使用更小学习率
+num_train_epochs: 2
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 1.0e-5
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+weight_decay: 0.01
+max_grad_norm: 1.0
+
+gradient_checkpointing: true
+attn_impl: flash_attn
+deepspeed: zero3
+dataloader_num_workers: 4
+
+output_dir: outputs/sft_qwen35_9b_full
+logging_steps: 10
+eval_steps: 100
+save_steps: 100
+save_total_limit: 2
+report_to: wandb
+run_name: motiontaste-qwen35-9b-sft-full
+seed: 42
