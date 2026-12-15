@@ -1,6 +1,6 @@
 # motiontaste
 
-MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态图形视频。本仓库放代码、说明、评测数据集、任务划分和论文源文件；换一台电脑 `git clone` 后即可继续工作。
+MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态图形视频。本仓库放代码、说明、评测数据集和任务划分；换一台电脑 `git clone` 后即可继续工作。
 
 ## 先读这三份
 
@@ -20,7 +20,7 @@ MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态�
 | `05_Code/workspace/` | 生成流水线、造数据脚本、评测、数据集，说明见 [`05_Code/README.md`](05_Code/README.md) |
 | `06_Experiments/` | 实验记录 |
 | `07_Results/` | 实验结果汇总 |
-| `08_Paper_Writing/motiontaste_acl/` | 论文源文件（ACL 模板，中英各一份） |
+| `08_Paper_Writing/` | 论文撰写（论文源文件未投稿，不放在本仓库） |
 | `10_Weekly_Reports/` | 周报 |
 
 ## 数据在哪
@@ -54,7 +54,7 @@ cd ../.. && hf download zhoushengyao/motiontaste-sft-20261212 --repo-type datase
 
 ## 同步规则
 
-`05_Code/workspace/`、`08_Paper_Writing/motiontaste_acl/` 和周报是从原电脑的 `~/data` 同步来的：在 `~/data` 改完后运行 `bash 05_Code/scripts/sync_from_workspace.sh`，再提交推送。换到新电脑后没有 `~/data`，直接在仓库里改即可，不要再运行这个脚本。
+`05_Code/workspace/` 和周报是从原电脑的 `~/data` 同步来的：在 `~/data` 改完后运行 `bash 05_Code/scripts/sync_from_workspace.sh`，再提交推送。换到新电脑后没有 `~/data`，直接在仓库里改即可，不要再运行这个脚本。
 
 ## 命名规范
 

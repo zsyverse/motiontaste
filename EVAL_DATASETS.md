@@ -58,7 +58,7 @@ python3 eval/run_eval.py score --tasks dataset/benchmark/benchmark_400_all.jsonl
 
 ## 3. 外部评测集（数据不在仓库里）
 
-论文把下面几个外部评测集作为第二组评测或对比对象。它们的数据**还没有下载**，也**没有跑过**；仓库里只有论文中的对比表（`08_Paper_Writing/motiontaste_acl/`）。
+论文把下面几个外部评测集作为第二组评测或对比对象。它们的数据**还没有下载**，也**没有跑过**。
 
 | 评测集 | 规模 | 特点 |
 |---|---|---|

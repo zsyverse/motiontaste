@@ -70,3 +70,6 @@ tensorboard/
 # 推理和评测生成的批次目录
 05_Code/workspace/video_pipeline/batch_*/
 05_Code/workspace/video_pipeline/val_t2v_i2v.jsonl
+
+# 论文源文件未投稿，不进本仓库
+08_Paper_Writing/motiontaste_acl/

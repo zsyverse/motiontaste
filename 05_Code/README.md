@@ -13,7 +13,7 @@
 │   └── rl/
 │       └── qwen35_9b_grpo.yaml   # verl 多轮 Agentic GRPO 配置
 ├── scripts/
-│   ├── sync_from_workspace.sh    # 从原电脑的 ~/data 同步 workspace/、论文和周报
+│   ├── sync_from_workspace.sh    # 从原电脑的 ~/data 同步 workspace/ 和周报
 │   ├── run_v2_tasks.py           # 对一个任务文件逐条运行分阶段流水线
 │   ├── train_sft.sh              # ms-swift SFT 启动脚本
 │   └── train_grpo.sh             # verl GRPO 启动脚本
