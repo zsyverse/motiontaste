@@ -6,14 +6,17 @@
 
 ## 总览
 
+两种推理方式各训一份权重，样本不混在一起（2026-12-14 定）：前四类样本训**流水线模型**，智能体轨迹单独训**智能体模型**。两份都从 Qwen3.5-9B 原始权重开始。
+
 | 编号 | 实验 | 框架 | 输入 | 状态 |
 |---|---|---|---|---|
 | 准备 | 装环境、起模型服务 | vLLM、Node.js + Remotion | 本仓库、Qwen3.5-9B 权重 | 待做 |
 | `exp001_base9b_val` | 未训练的 9B 在验证集上的基线 | vLLM 推理 + 本项目流水线 + 评测脚本 | 验证集 450 条 | 待做 |
 | `exp002_sft_data_check` | 整理 SFT 样本并核对长度、图片格式 | `prepare_sft.py`、ms-swift | Hugging Face 上的 8,188 个样本 | 待做 |
-| `exp003_sft_full_pipeline4` | 9B 全量微调（前四类样本） | ms-swift | exp002 的训练文件 | 待做 |
-| `exp004_sft_val` | 微调后的 9B 在验证集上评测，与 exp001 对比 | 同 exp001 | exp003 的检查点 | 待做 |
-| `exp005_sft_agent` | 加入智能体轨迹样本的微调 | ms-swift | exp002 的训练文件 | 等 exp004 出结果后决定 |
+| `exp003_sft_full_pipeline4` | 流水线模型：9B 全量微调（前四类样本） | ms-swift | exp002 的训练文件 | 待做 |
+| `exp004_sft_val` | 流水线模型在验证集上评测，与 exp001 的方式 A 对比 | 同 exp001 | exp003 的检查点 | 待做 |
+| `exp005_sft_full_agent` | 智能体模型：9B 全量微调（只用智能体轨迹） | ms-swift | exp002 的训练文件 | 待做，与 exp003 互不依赖 |
+| `exp006_sft_agent_val` | 智能体模型在验证集上评测，与 exp001 的方式 B 对比 | 同 exp001 | exp005 的检查点 | 待做 |
 | 以后 | 测试集主表、消融、强化学习 | — | — | 有前置条件没满足，见第 7 节 |
 
 ## 0. 准备
@@ -113,13 +116,14 @@ hf download zhoushengyao/motiontaste-sft-20261212 --repo-type dataset --local-di
 # 前四类（规划、共用组件、段代码、修改）
 python3 workspace/sft_data_20261212/prepare_sft.py data/sft_pipeline4 data/raw/*.by_video.jsonl \
   --val-ratio 0.05 --types plan,shared,segment,revise
-# 全部五类（加智能体轨迹）
-python3 workspace/sft_data_20261212/prepare_sft.py data/sft_all5 data/raw/*.by_video.jsonl --val-ratio 0.05
+# 智能体轨迹，单独一份
+python3 workspace/sft_data_20261212/prepare_sft.py data/sft_agent data/raw/*.by_video.jsonl \
+  --val-ratio 0.05 --types agent
 ```
 
 要核对并记录的三件事：
 
-1. **样本数**：`stats.json` 里五类样本的总数应为 plan 1,377、shared 1,377、segment 2,484、revise 2,127、agent 823（训练和验证两侧相加）。
+1. **样本数**：两份 `stats.json` 里训练和验证两侧相加，`sft_pipeline4` 应为 plan 1,377、shared 1,377、segment 2,484、revise 2,127，`sft_agent` 应为 agent 823。
 2. **长度**：用 Qwen3.5-9B 的分词器统计每类样本的 token 数（中位数、95 分位、最大值），以及超过 16,384 和 32,768 的各有多少条。格式说明里估计前四类约 0.5–2 万、智能体轨迹约 2–4 万另加几十张图。
 3. **图片格式**：样本里的图片是内嵌的 data URI（`revise` 和 `agent` 两类有图）。用 ms-swift 加载 10 条 `revise` 样本试一次；读不了就先把图片存成文件，再把样本改写成 ms-swift 的 `images` 字段格式。
 
@@ -127,7 +131,7 @@ python3 workspace/sft_data_20261212/prepare_sft.py data/sft_all5 data/raw/*.by_v
 
 ## 3. `exp003_sft_full_pipeline4`：全量微调
 
-**目的**：第一版微调权重。
+**目的**：流水线模型的第一版权重。
 
 | 项 | 内容 |
 |---|---|
@@ -145,7 +149,7 @@ NPROC_PER_NODE=<显卡数> bash scripts/train_sft.sh configs/sft/qwen35_9b_full.
   --output_dir outputs/exp003_sft_full_pipeline4
 ```
 
-- 第一版只用前四类样本是我的建议：它们短，不会被长度上限丢掉，而且直接对应分阶段流水线，评测最省事。五类一起训还是分开训，由你定。
+- 只用前四类样本：它们对应分阶段流水线的四步。智能体轨迹不混进来，单独在 exp005 里训。
 - 配置文件默认的数据路径是 `data/sft/`，所以上面用命令行参数覆盖；配置里的超参数是 2026-12-09 写的初值，没有调过。
 - 显存不够跑全量微调时，改用 `configs/sft/qwen35_9b_lora.yaml`（LoRA，rank 32），实验名相应改成 `exp003_sft_lora_pipeline4`。
 - 配置里 `report_to: wandb`，服务器不能联网就改成 `tensorboard`。
@@ -169,19 +173,43 @@ python3 eval/run_eval.py pair --tasks dataset/val/val_holdout_500_t2v_i2v.jsonl 
 ```
 
 - 有多个检查点时，先各跑验证集的前 100 条（`--limit 100`）挑一个，再用挑中的跑全部 450 条。
-- 只训了前四类样本，所以这一步只测分阶段流水线；智能体执行框架留给 exp005。
+- 流水线模型只测分阶段流水线；智能体执行框架用 exp005 的权重在 exp006 里测。
 
 **产出**：`06_Experiments/exp004_sft_val.md`，一张表两行（exp001、exp004），四个指标加成对胜率。
 
-## 5. `exp005_sft_agent`：加入智能体轨迹
+## 5. `exp005_sft_full_agent`：智能体模型
 
-等 exp002 的长度统计和 exp004 的结果出来后再定做不做、怎么做。
+**目的**：智能体执行框架用的权重。只用智能体轨迹训，与 exp003 互不依赖，显卡够的话可以同时跑。
 
 | 项 | 内容 |
 |---|---|
-| 数据 | `data/sft_all5/train.jsonl`（五类），或只用 823 条智能体轨迹 |
-| 配置 | 同 exp003；`max_length` 按 exp002 的统计设置 |
-| 评测 | 智能体执行框架在验证集上的分数，与 exp001 的方式 B 对比 |
+| 框架 | ms-swift（`swift sft`），DeepSpeed ZeRO-3 |
+| 起点 | Qwen3.5-9B 原始权重（不是 exp003 的检查点） |
+| 数据 | `data/sft_agent/train.jsonl`（823 条轨迹的 95%，约 780 条），带工具定义 `tools` 和多轮工具调用 |
+| 配置 | `configs/sft/qwen35_9b_full.yaml`，`max_length` 按 exp002 的统计设置 |
+
+```bash
+cd motiontaste/05_Code
+NPROC_PER_NODE=<显卡数> bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml \
+  --dataset data/sft_agent/train.jsonl --val_dataset data/sft_agent/val.jsonl \
+  --output_dir outputs/exp005_sft_full_agent
+```
+
+开训前要先解决的三件事（都依赖 exp002 的结果）：
+
+- **长度**：轨迹约 2–4 万 token 另加几十张图，配置里的 `max_length` 32,768 会丢掉超长的轨迹。按 exp002 的统计决定是调大上限还是接受丢弃，并记下实际用了多少条。
+- **图片数**：推理时执行框架一次请求最多带 4 张图（`--max-images 4`），较早的图在请求里省略；训练样本里的图片数要和这个做法对齐，否则训练和推理看到的输入不一致。
+- **样本少**：只有 823 条，2 个 epoch 的步数很少。epoch 数是初值，按验证损失调整；教师额度恢复后新增的轨迹继续并入。
+
+**产出**：`outputs/exp005_sft_full_agent/` 下的检查点；`06_Experiments/exp005_sft_full_agent.md` 记录实际用的样本数、被长度上限丢掉的条数、训练时长和损失。
+
+## 5b. `exp006_sft_agent_val`：智能体模型评测
+
+1. 用 vLLM 起 exp005 的检查点，启动参数必须带 `--enable-auto-tool-choice --tool-call-parser hermes`。
+2. 用和 exp001 方式 B **完全相同**的命令跑智能体执行框架，批次目录换成 `batch_exp006_sft_agent_val_agent`。
+3. 评分后与 exp001 方式 B 的成片做成对比较（命令同第 4 节，目录换成这两个）。
+
+**产出**：`06_Experiments/exp006_sft_agent_val.md`，一张表两行（exp001 方式 B、exp006）。流水线模型和智能体模型谁更好，用 exp004 和 exp006 的成片再做一次成对比较。
 
 ## 6. 记录规则
 

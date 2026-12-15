@@ -68,12 +68,15 @@ uv run ruff check .
 # 1. 安装 SFT 环境
 uv sync --extra sft
 
-# 2. 下载样本并整理成训练文件（data/sft/train.jsonl、val.jsonl）
+# 2. 下载样本并整理成两份训练文件（流水线模型、智能体模型各一份）
 hf download zhoushengyao/motiontaste-sft-20261212 --repo-type dataset --local-dir data/raw
-python3 workspace/sft_data_20261212/prepare_sft.py data/sft data/raw/*.by_video.jsonl --val-ratio 0.05
+python3 workspace/sft_data_20261212/prepare_sft.py data/sft_pipeline4 data/raw/*.by_video.jsonl --val-ratio 0.05 --types plan,shared,segment,revise
+python3 workspace/sft_data_20261212/prepare_sft.py data/sft_agent data/raw/*.by_video.jsonl --val-ratio 0.05 --types agent
 
 # 3. 启动 SFT（单机 8 卡示例；全量微调换成 qwen35_9b_full.yaml）
-NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_lora.yaml
+#    流水线模型和智能体模型分开训，下面是流水线模型；智能体模型把 sft_pipeline4 换成 sft_agent
+NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_lora.yaml \
+  --dataset data/sft_pipeline4/train.jsonl --val_dataset data/sft_pipeline4/val.jsonl
 
 # 4. 如使用 LoRA，合并权重供 verl RL 使用
 swift export \

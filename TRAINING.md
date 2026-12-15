@@ -8,7 +8,8 @@
 
 - 推理时只用开源小模型；闭源模型只当教师，用来生成训练数据。
 - 模型承担两个角色：规划（把提示词展开成 `video_plan.json`）和写代码（`Shared.tsx`、各段 `Segment_N.tsx`、看帧修改）。
-- **未定**：两个角色用同一份权重还是两份。
+- 两种推理方式各训一份权重（2026-12-14 定）：**流水线模型**用前四类样本，**智能体模型**只用智能体轨迹，样本不混在一起。
+- **未定**：流水线模型内部，规划和写代码用同一份权重还是两份。
 
 ## 2. 第一步：监督微调（SFT）
 
@@ -22,15 +23,15 @@
 | 任务来源 | 只来自训练子集，不含测试集和验证集的任务 |
 | 格式 | OpenAI 对话格式，Qwen3.5 的对话模板可直接用；图片以 data URI 内嵌 |
 
-五类样本，对应两种推理方式：
+五类样本，分给两份权重：
 
-| 类型 | 样本数 | 学什么 | 对应的推理方式 |
+| 类型 | 样本数 | 学什么 | 训哪份权重 |
 |---|---|---|---|
-| `plan` | 1,377 | 提示词 → 整条视频的规划 | 分阶段流水线 `pipeline/run_v2.py` |
+| `plan` | 1,377 | 提示词 → 整条视频的规划 | 流水线模型（推理用 `pipeline/run_v2.py`） |
 | `shared` | 1,377 | 规划 → 共用组件 `Shared.tsx` | 同上 |
 | `segment` | 2,484 | 规划 + 共用组件 → 一段的代码 | 同上 |
 | `revise` | 2,127 | 看静帧和验收结果 → 局部修改 | 同上 |
-| `agent` | 823 | 带工具调用的完整多轮轨迹 | 智能体执行框架 `harness/run.py` |
+| `agent` | 823 | 带工具调用的完整多轮轨迹 | 智能体模型（推理用 `harness/run.py`） |
 
 格式细节见 [`05_Code/workspace/sft_data_20261212/DATA_FORMAT.md`](05_Code/workspace/sft_data_20261212/DATA_FORMAT.md)。
 
@@ -40,12 +41,16 @@
 cd 05_Code
 # ① 下载样本（约 2.3 GB）
 hf download zhoushengyao/motiontaste-sft-20261212 --repo-type dataset --local-dir data/raw
-# ② 按视频划分训练 / 验证，再打散：输出 data/sft/train.jsonl、val.jsonl、stats.json
-python3 workspace/sft_data_20261212/prepare_sft.py data/sft data/raw/*.by_video.jsonl --val-ratio 0.05
-#    只训前四类（不含智能体轨迹）时加：--types plan,shared,segment,revise
-# ③ 训练
-NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml   # 全量微调
-NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_lora.yaml   # 或 LoRA
+# ② 按视频划分训练 / 验证，再打散：各输出 train.jsonl、val.jsonl、stats.json
+python3 workspace/sft_data_20261212/prepare_sft.py data/sft_pipeline4 data/raw/*.by_video.jsonl \
+  --val-ratio 0.05 --types plan,shared,segment,revise          # 流水线模型
+python3 workspace/sft_data_20261212/prepare_sft.py data/sft_agent data/raw/*.by_video.jsonl \
+  --val-ratio 0.05 --types agent                               # 智能体模型
+# ③ 训练（两份分开训，都从原始权重开始；LoRA 换成 qwen35_9b_lora.yaml）
+NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml \
+  --dataset data/sft_pipeline4/train.jsonl --val_dataset data/sft_pipeline4/val.jsonl --output_dir outputs/exp003_sft_full_pipeline4
+NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml \
+  --dataset data/sft_agent/train.jsonl --val_dataset data/sft_agent/val.jsonl --output_dir outputs/exp005_sft_full_agent
 ```
 
 `prepare_sft.py` 切出的 5% 只用来看训练损失；选检查点用验证集 500 条跑评测（见第 4 节）。
@@ -55,7 +60,7 @@ NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_lora.yaml   # �
 - 训练配置（`configs/sft/`）和启动脚本是 2026-12-09 搭的骨架，**还没有跑过**。
 - **未核实**：ms-swift 能否直接读内嵌 data URI 的图片；不能的话要先把图片落盘再改写样本。
 - **上下文长度**：`agent` 样本约 2–4 万 token，另带几十张图。LoRA 配置的 `max_length` 是 16,384，全量配置是 32,768，超长样本会被丢弃，开训前要按 `stats.json` 核对。
-- **未定**：全量微调还是 LoRA（两份配置都在）；五类样本一起训还是分开训。
+- **未定**：全量微调还是 LoRA（两份配置都在）。
 
 ## 3. 第二步：强化学习（RL）
 
