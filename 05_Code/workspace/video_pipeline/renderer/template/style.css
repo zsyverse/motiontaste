@@ -1,0 +1,12 @@
+/* 只扫描本工作区 src/ 里的类名。不限定的话 Tailwind 会从运行目录（video_pipeline/）往下扫所有批次的工作区，网络盘上一次渲染要多花几分钟 */
+@import "tailwindcss" source(none);
+@source "./";
+
+@theme {
+  --font-sans: "Noto Sans SC Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "Space Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}

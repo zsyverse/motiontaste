@@ -1,0 +1,26 @@
+import { registerRoot } from 'remotion';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/playfair-display';
+import '@fontsource-variable/orbitron';
+import '@fontsource-variable/noto-sans-sc';
+import '@fontsource-variable/noto-serif-sc';
+import '@fontsource-variable/nunito';
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/caveat';
+import '@fontsource/space-mono';
+import '@fontsource/archivo-black';
+import '@fontsource/anton';
+import '@fontsource/bebas-neue';
+import '@fontsource/abril-fatface';
+import '@fontsource/dm-serif-display';
+import '@fontsource/instrument-serif';
+import '@fontsource/press-start-2p';
+import '@fontsource/vt323';
+import './style.css';
+import { Root } from './Root';
+
+registerRoot(Root);

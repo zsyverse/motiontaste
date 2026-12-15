@@ -1,0 +1,367 @@
+{
+  "_note": "Sub-variants, palette directions and fonts per style family, for slots that disclose their style (tokens, named_style, reference); the planner rotates one of each per slot (audit_v1 section 7, change 2). Family names match FAMILIES in build_candidates.py. Variants start from the sub-variants in taxonomy.md 1.3 and are completed from taxonomy_refs/visual_styles.md sections 1, 2 and 4.2. Palette directions follow visual_styles.md 4.2 and the alternatives in audit_v1 section 7 and audit_v1_revise.json. Fonts are sandbox fonts only (harness/system_prompt.md). `avoid` is the stock recipe the audit found (family 13: the default look of taxonomy 1.4); null means none was found. `ground` is a class; `hues` ends with the ground colour. At most one direction per family has a cream or warm off-white ground, and family 14 has no dark ground. `only_for` limits a direction to the variants it lists. If the rotated font clashes with the variant, use another font from the same entry. Writers must not copy wording from this file into prompts: the lines describe a target, not prompt text. Describe the look in the requester's own words and invent new hex values for every task.",
+  "1": {
+    "family": "Swiss",
+    "variants": [
+      {"name": "Classic grid poster", "what": "Flush-left grotesque on a visible modular grid; black, white and one accent; rules, numbered blocks and open space doing the balancing (1950s–60s Zurich and Basel posters)."},
+      {"name": "Information design", "what": "A timetable, table or chart locked to the grid; hierarchy by size and weight only, hairline rules and numbered keys, no ornament."},
+      {"name": "Grid-rhythm abstraction", "what": "Repeated bars, circles or squares stepped along the grid columns set the rhythm, while the type stays small and flush-left in one column (concert-poster tradition)."},
+      {"name": "Wayfinding / signage", "what": "Transit-sign logic: colour bands or panels, arrows and simple pictograms with short grotesque labels hung from one baseline grid."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "black type + one signal-red accent, on bright white", "note": "The canonical pairing; red marks one element group and never becomes a second ground."},
+      {"ground": "saturated", "hues": "white type and black rules on a full-bleed vermilion or ultramarine field", "note": "One flat colour field and nothing else; choose it deep enough for small white text."},
+      {"ground": "dark", "hues": "white type + one lemon-yellow accent, on black", "note": "Inverted poster; the accent stays on numbers or a single bar."},
+      {"ground": "mid", "hues": "black and white type + one orange accent, on cool concrete grey", "note": "A neutral printed-stock grey with no warm cast."},
+      {"ground": "light", "hues": "ultramarine + leaf green as category colours with black type, on pale cool grey", "note": "For data and signage: the colours code categories and never decorate."}
+    ],
+    "fonts": ["Inter", "Space Grotesk", "Archivo Black"],
+    "avoid": null
+  },
+  "2": {
+    "family": "Editorial",
+    "variants": [
+      {"name": "Feature spread", "what": "Serif headline with kicker, deck and byline, a drop cap, two or three text columns, a pull quote and a folio line."},
+      {"name": "Magazine cover", "what": "Masthead across the top, cover lines stacked down one side, an issue and date line, one central illustration or type treatment."},
+      {"name": "Contents page", "what": "Numbered entries with page numbers, section kickers and one-line descriptions on a column grid, separated by hairline rules."},
+      {"name": "News", "what": "Front-page logic: masthead, dateline, dense narrow columns, a strict headline hierarchy and boxed briefs."},
+      {"name": "Quiet luxury", "what": "High-contrast Didone, very wide letter-spacing, centred and sparse, one metallic accent; reads like a fashion-magazine page."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "near-black ink + one oxblood accent, on crisp white", "note": "Bright white stock; the accent touches only kickers, rules or the pull quote."},
+      {"ground": "dark", "hues": "white and pale grey type + one muted gold or tomato accent, on near-black", "note": "A dark page; folios and hairlines turn into thin light rules."},
+      {"ground": "saturated", "hues": "black type on tomato or chartreuse, or white type on cobalt; one page colour per piece", "note": "Colour-block page: the whole sheet is one flat colour and the furniture stays."},
+      {"ground": "mid", "hues": "black ink and white rules, on a dusty sage, slate-blue or terracotta tint", "note": "A tinted section page; one tint per piece."},
+      {"ground": "light", "hues": "near-black + one metallic gold or bronze accent, on ivory", "note": "The family's only warm-paper option; keep it sparse."}
+    ],
+    "fonts": ["Instrument Serif", "Fraunces", "DM Serif Display", "Playfair Display"],
+    "avoid": "Near-black ink on cream + one brick-red accent, a hairline rule under a display serif, and the phrase 'laid out like a magazine' (6/6 Editorial hex palettes on cream, hairline rule 10/15)."
+  },
+  "3": {
+    "family": "Minimal",
+    "variants": [
+      {"name": "Single focal object", "what": "One object or mark in a large empty field; nothing competes with it, and size and placement carry the hierarchy."},
+      {"name": "Dramatic type", "what": "One large, heavy headline with two or three tiny secondary lines in an otherwise empty frame; it never fills or crops the frame (that is Big type)."},
+      {"name": "Japanese minimalism (日式极简)", "what": "Small type with wide letter-spacing, off-centre placement and deliberate empty space (ma); one thin line or circle at most."},
+      {"name": "Scandinavian", "what": "Soft rounded forms, one simple nature motif (leaf, hill, sun) and a friendly sans; calm and functional."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "near-black + one small signal-orange accent, on white", "note": "The accent covers one small element; everything else is black on white."},
+      {"ground": "dark", "hues": "white and two greys, on black", "note": "Pure monochrome, no accent."},
+      {"ground": "saturated", "hues": "white type on one flat field of cobalt, deep red or forest green", "note": "A single colour plus white; no second hue."},
+      {"ground": "mid", "hues": "tints and shades of one muted hue: slate, sage or dusty blue", "note": "Tonal monochrome; text takes the deepest step."},
+      {"ground": "light", "hues": "charcoal + one muted blue-grey, on pale cool grey or pale sage", "note": "A quiet tint in place of white; keep the tint cool."}
+    ],
+    "fonts": ["DM Sans", "Inter", "Instrument Serif"],
+    "avoid": null
+  },
+  "4": {
+    "family": "Big type",
+    "variants": [
+      {"name": "Full-bleed crop", "what": "One word set so large it bleeds off two or more edges; the crop itself is the composition."},
+      {"name": "Stacked block", "what": "Short lines stacked edge to edge in a condensed face, each sized to the full frame width, with tight leading."},
+      {"name": "Type collage", "what": "Many words in different sizes, weights and orientations packed and overlapping until type fills the frame; flat, with no paper pieces and no image."},
+      {"name": "Repeated word", "what": "One word repeated in rows, alternating filled and outlined versions, so the repetition tiles the frame."},
+      {"name": "Knockout type", "what": "Huge letters act as windows: colour bands or a second word show through the letterforms."}
+    ],
+    "palette_directions": [
+      {"ground": "saturated", "hues": "black type on one hot field: signal orange, acid yellow or hot pink", "note": "Two colours only; the ground does the shouting."},
+      {"ground": "dark", "hues": "white type with one word in red or electric blue, on black", "note": "Three colours at most."},
+      {"ground": "light", "hues": "ultramarine or red type alone, on bright white", "note": "One ink, like a single-colour print."},
+      {"ground": "saturated", "hues": "complementary clash: cobalt type on orange, or violet type on lime", "note": "Big words need at least 3:1 contrast; set small text in black or white."},
+      {"ground": "light", "hues": "tonal: forest green on pale mint, or ink blue on pale sky", "note": "One hue, dark on a cool pale tint."}
+    ],
+    "fonts": ["Anton", "Archivo Black", "Bebas Neue", "Abril Fatface"],
+    "avoid": null
+  },
+  "5": {
+    "family": "Brutalism",
+    "variants": [
+      {"name": "Raw brutalism", "what": "Default-HTML bareness: monospace or system-looking text, underlined links, exposed box edges, no decoration; hard cuts."},
+      {"name": "Neo-brutalism", "what": "Blocky boxes with thick black borders and solid offset shadows, flat bold fills and a bold quirky sans; snappy motion."},
+      {"name": "Anti-design (新丑风)", "what": "Clashing saturated colours, crude basic shapes, stretched or careless type and a deliberately crowded, disorderly layout."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "black text and borders + one hyperlink blue, on white", "note": "Plain-page contrast; blue only for links or a single fill.", "only_for": ["Raw brutalism", "Neo-brutalism"]},
+      {"ground": "saturated", "hues": "black text and borders on one loud field: acid yellow, hot pink or lime", "note": "One flat loud ground; anti-design adds a clashing second colour on top."},
+      {"ground": "dark", "hues": "white text and borders + one or two hot accents (terminal green, signal red), on black", "note": "Dark page; neo boxes keep white borders and hard offset shadows."},
+      {"ground": "mid", "hues": "black + bright orange, on flat mid grey", "note": "Old-browser grey for raw, card fills for neo.", "only_for": ["Raw brutalism", "Neo-brutalism"]},
+      {"ground": "saturated", "hues": "clashing brights with black: orange blocks on magenta, or red on green", "note": "The clash is intended; text still needs 4.5:1.", "only_for": ["Neo-brutalism", "Anti-design (新丑风)"]}
+    ],
+    "fonts": ["Space Mono", "Space Grotesk", "JetBrains Mono", "Archivo Black"],
+    "avoid": null
+  },
+  "6": {
+    "family": "Flat illustration",
+    "variants": [
+      {"name": "Flat scene", "what": "Frontal scene of solid-colour shapes with no outlines, gradients or shadows; objects reduced to basic forms."},
+      {"name": "Outlined flat", "what": "The same flat fills, but every shape carries one uniform dark outline of a single weight."},
+      {"name": "Corporate Memphis", "what": "Cartoon figures with oversized limbs and small featureless heads, bright solid colours, blob plants and simple props."},
+      {"name": "Isometric", "what": "Objects, rooms or streets in 30° parallel projection with no vanishing point; each colour in three flat tones for the top and side faces."},
+      {"name": "Kawaii", "what": "Rounded, simplified objects and creatures with dot eyes and a tiny mouth, soft fills, often one uniform outline."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "cobalt, tomato, sunflower and grass green, on bright white", "note": "Saturated fills straight on white."},
+      {"ground": "light", "hues": "baby pink, mint, lavender and butter yellow with dark plum text, on very pale lavender", "note": "Pastel set; fills stay soft, text stays dark."},
+      {"ground": "saturated", "hues": "pink, lemon and white shapes, on one strong field of deep ultramarine or deep emerald", "note": "Shapes sit on a solid colour with no gradient."},
+      {"ground": "dark", "hues": "lamp yellow, pink and pale blue fills, on deep forest green or charcoal", "note": "Flat night scene; no glow and no gradients."},
+      {"ground": "mid", "hues": "mustard, brick red and pine green, on dusty blue-grey", "note": "Muted mid-saturation, like a printed picture book."}
+    ],
+    "fonts": ["DM Sans", "Nunito", "Fredoka"],
+    "avoid": "Teal + orange on cream (cream in 9/12 Flat hex palettes, teal + orange in 5/12), often as a one-line token tail ending in DM Sans."
+  },
+  "7": {
+    "family": "Hand-drawn",
+    "variants": [
+      {"name": "Doodle notes", "what": "Short handwritten notes annotated with ink doodles, arrows, circles and underlines, like a notebook margin."},
+      {"name": "Naive drawing", "what": "Wobbly, childlike figures and objects with uneven proportions and colour fills that miss the lines."},
+      {"name": "Draw-on explainer", "what": "Thick marker or chalk strokes drawn on in sequence, whiteboard- or chalkboard-style, with hand-lettered labels."},
+      {"name": "Crayon texture", "what": "Grainy crayon or coloured-pencil strokes with broken edges and visible tooth; scribbled fills."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "black ink line + highlighter yellow and coral marker, on bright white", "note": "Colour only as quick fills and underlines."},
+      {"ground": "dark", "hues": "chalk white + pale yellow, pink and sky-blue chalk, on blackboard green-black or charcoal", "note": "Strokes stay grainy and slightly see-through."},
+      {"ground": "light", "hues": "sepia ink + one red pencil, on warm sketchbook paper", "note": "The family's only warm-paper option."},
+      {"ground": "saturated", "hues": "white marker on cobalt, or black marker on tomato", "note": "Doodles drawn over one flat poster colour."},
+      {"ground": "mid", "hues": "black pen + white gel-pen highlights, on kraft brown", "note": "Kraft card; the white lines carry the light."}
+    ],
+    "fonts": ["Caveat", "Fraunces", "Fredoka"],
+    "avoid": "Caveat as the only font (4/4 Hand-drawn tasks that named one)."
+  },
+  "8": {
+    "family": "Collage / paper cut-out",
+    "variants": [
+      {"name": "Layered paper cut-out (层叠剪纸)", "what": "Stacked paper layers with cut contours and soft shadows between them, building depth like a shadow box."},
+      {"name": "Scrapbook (手账)", "what": "Notes, tickets, tape strips, stickers and stamps arranged on a page, slightly rotated and overlapping."},
+      {"name": "Punk zine / photocopy", "what": "High-contrast photocopy look: ransom-note letters, torn strips, toner grain and a crooked paste-up."},
+      {"name": "Cut-shape composition", "what": "Large scissor-cut abstract or leaf shapes in flat coloured paper, overlapping with visible cut edges and slight shadows."}
+    ],
+    "palette_directions": [
+      {"ground": "mid", "hues": "white, black and one red paper, on kraft brown", "note": "Kraft card as the base sheet; tape and shadows in a darker brown."},
+      {"ground": "light", "hues": "mustard, sage and dusty pink papers with tape, on off-white", "note": "The family's only warm-paper option.", "only_for": ["Layered paper cut-out (层叠剪纸)", "Scrapbook (手账)", "Cut-shape composition"]},
+      {"ground": "light", "hues": "black and white with one fluorescent pink or red, on bright white", "note": "Photocopy contrast; one spot colour only."},
+      {"ground": "saturated", "hues": "pink, orange and white papers, on a cobalt or deep emerald sheet", "note": "Cut pieces on one strong colour sheet.", "only_for": ["Layered paper cut-out (层叠剪纸)", "Scrapbook (手账)", "Cut-shape composition"]},
+      {"ground": "dark", "hues": "white, grey and one bright paper (lemon or turquoise), on black card", "note": "Depth comes from offsets and light edges, since shadows vanish on black."}
+    ],
+    "fonts": ["Space Mono", "Abril Fatface", "Caveat", "Anton"],
+    "avoid": null
+  },
+  "9": {
+    "family": "Risograph / halftone",
+    "variants": [
+      {"name": "Riso spot-colour print", "what": "Two or three transparent spot inks overprinting, a new colour where they overlap, grain and visible registration drift."},
+      {"name": "Halftone poster", "what": "Shapes shaded with coarse dot screens that grow and shrink with tone; one or two inks, and the dots are the texture."},
+      {"name": "Pop art / comic", "what": "Thick black outlines, primary inks, Ben-Day-style dots, speech balloons and burst shapes."},
+      {"name": "Woodcut (版画风)", "what": "Carved-looking strokes and gouge marks: solid blocks of one or two inks with white cut lines and rough edges."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "fluorescent pink + medium blue overprinting to violet, on off-white stock", "note": "Classic riso pair; the family's only warm-paper option."},
+      {"ground": "light", "hues": "red, yellow and blue inks plus black, on bright white", "note": "Primary inks; overlaps and dot screens make the in-between colours."},
+      {"ground": "saturated", "hues": "black + one fluorescent ink (pink or green), on bright yellow or orange stock", "note": "Coloured stock supplies the ground."},
+      {"ground": "dark", "hues": "fluorescent pink and yellow halftones over a full flood of deep teal or forest-green ink", "note": "The dark comes from an ink flood; text knocks out to white."},
+      {"ground": "mid", "hues": "black + one bright ink (red or green), on grey recycled or kraft stock", "note": "Mid-tone stock; the bright ink must still read against it."}
+    ],
+    "fonts": ["Archivo Black", "Space Mono", "DM Serif Display", "Anton"],
+    "avoid": "The stock descriptor 'slightly out of register' (3 tasks); palettes were already the most varied of any family."
+  },
+  "10": {
+    "family": "Memphis",
+    "variants": [
+      {"name": "1980s Memphis", "what": "Asymmetric scatter of loud geometric decoration around chunky type: zigzags, half-discs, wavy lines and small wedges, some filled with black-and-white patterns."},
+      {"name": "Laminate and terrazzo", "what": "Stacked solid blocks (columns, half-discs, cones) like 1980s furniture, their surfaces filled with speckled terrazzo, grid or stripe laminate."},
+      {"name": "Pastel revival", "what": "The 2010s revival: softer clashes, fewer and larger shapes, more breathing space, still patterned fills and black linework."},
+      {"name": "All-over pattern", "what": "Shapes tile the entire ground as a dense printed pattern, like 1990s party paper; text sits on a solid panel on top."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "hot pink, cyan and lemon with black, on white", "note": "Black patterns hold the brights together."},
+      {"ground": "saturated", "hues": "pink, mint and black-and-white patterned pieces, on a cobalt or tangerine field", "note": "One loud ground with clashing pieces on it."},
+      {"ground": "light", "hues": "mint, lilac, peach and pale yellow with black linework, on very pale grey", "note": "Pastel clash; the black linework keeps it Memphis rather than kawaii."},
+      {"ground": "dark", "hues": "neon pink, electric blue, yellow and white, on black", "note": "Night-time Memphis; pattern fills turn white on black."},
+      {"ground": "mid", "hues": "brick red, mint and mustard shapes, on speckled mid-grey terrazzo", "note": "Material-led: the ground itself is a pattern."}
+    ],
+    "fonts": ["Archivo Black", "Fredoka", "Space Grotesk"],
+    "avoid": "The description 'clashing brights, squiggles, confetti triangles, dot and stripe pattern fills', copied from task to task."
+  },
+  "11": {
+    "family": "Y2K / acid",
+    "variants": [
+      {"name": "Y2K gloss", "what": "Glossy blobs, orbs and pill shapes with multi-stop gradient shine and rounded chunky type; chrome at most as one accent."},
+      {"name": "Y2K sparkle pop", "what": "Sparkle stars, glitter dots, hearts and starbursts around bubbly rounded lettering; the early-2000s pop side (McBling)."},
+      {"name": "Frutiger Aero", "what": "Mid-2000s glossy optimism: bubbles, water droplets, sky and leaf shapes with glassy highlights and a clean humanist sans."},
+      {"name": "Acid graphics", "what": "Sharp, stretched or warped lettering, dense micro-text and technical marks, laser-like gradients; crowded and disorderly on purpose."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "silver gradients + one candy colour (baby blue, bubblegum pink or lime), on white", "note": "Gloss comes from gradient highlights; Frutiger Aero takes sky blue or leaf green.", "only_for": ["Y2K gloss", "Y2K sparkle pop", "Frutiger Aero"]},
+      {"ground": "saturated", "hues": "silver and white accents on one candy field: hot pink or aqua with black type, electric blue with white type", "note": "Frutiger Aero takes the aqua field.", "only_for": ["Y2K gloss", "Y2K sparkle pop", "Frutiger Aero"]},
+      {"ground": "mid", "hues": "black + one fluorescent (lime, orange or hot pink), on brushed silver-grey", "note": "Metal as the ground rather than the letters; accents stay small.", "only_for": ["Y2K gloss", "Y2K sparkle pop", "Acid graphics"]},
+      {"ground": "dark", "hues": "chrome-grey gradients + acid lime and fluorescent orange, on black", "note": "Dark acid ground; no blue-purple glow.", "only_for": ["Acid graphics", "Y2K gloss"]},
+      {"ground": "saturated", "hues": "black type and silver accents, on an acid-lime field", "note": "Fluorescent ground under dense black micro-text.", "only_for": ["Acid graphics"]}
+    ],
+    "fonts": ["Space Grotesk", "Fredoka", "Orbitron"],
+    "avoid": "Chrome as the default surface (14/15) set in Orbitron (5/6); acid used far less than the glossy side."
+  },
+  "12": {
+    "family": "Vaporwave / synthwave",
+    "variants": [
+      {"name": "Synthwave / outrun", "what": "1980s night-drive imagery: a neon horizon line, palm or mountain silhouettes, chrome-edged italic lettering and scanlines; grid floor and striped sun are optional."},
+      {"name": "Vaporwave desktop", "what": "Old operating-system windows, error dialogs, cursors and loading bars floating in a soft void, with wide-spaced full-width text."},
+      {"name": "Retro neon sign", "what": "Glowing tube lettering and outline icons mounted on a wall, with visible tube bends and joints and an occasional flicker."},
+      {"name": "VHS / glitch", "what": "Tracking lines, colour-channel offsets, timecode and REC overlays on a soft, washed-out frame; home-video decay."}
+    ],
+    "palette_directions": [
+      {"ground": "dark", "hues": "neon red and amber with white, on black", "note": "Hard-night outrun; the ground is black, not indigo or purple.", "only_for": ["Synthwave / outrun", "Retro neon sign", "VHS / glitch"]},
+      {"ground": "light", "hues": "pastel pink, aqua and lilac with grey window chrome, on a pale pink-to-aqua wash", "note": "Pastel vaporwave; windows stay flat grey with coloured title bars.", "only_for": ["Vaporwave desktop", "VHS / glitch"]},
+      {"ground": "saturated", "hues": "black silhouettes and white type over a magenta-to-orange sunset field", "note": "The sky is the ground; set text where the field is deepest and leave out the grid floor.", "only_for": ["Synthwave / outrun", "VHS / glitch"]},
+      {"ground": "mid", "hues": "pink, mint and white tubes, on mid-grey concrete or tile", "note": "An indoor sign on a real wall; the tube colours carry it and the glow stays soft.", "only_for": ["Retro neon sign"]},
+      {"ground": "saturated", "hues": "grey windows with blue title bars and magenta accents, on classic desktop teal", "note": "Mid-1990s desktop field; crisp pixel edges, no glow.", "only_for": ["Vaporwave desktop", "VHS / glitch"]}
+    ],
+    "fonts": ["Orbitron", "VT323", "Space Mono", "Caveat"],
+    "avoid": "Magenta + cyan on dark purple (5/6) with a striped half-sun over a perspective grid floor (grid 9/14, sun 6/14) in VT323 (4/5); the line 'a perspective grid floor scrolls slowly toward the viewer' (3 tasks)."
+  },
+  "13": {
+    "family": "Glassmorphism / dark tech",
+    "variants": [
+      {"name": "Floating glass cards", "what": "Translucent cards with thin light borders stacked at different depths over pre-blurred colour shapes, placed off-centre rather than in a symmetric stack."},
+      {"name": "Glass data panels", "what": "Dashboard or HUD feel: line charts, gauges, grid lines and small mono labels inside translucent panels."},
+      {"name": "Liquid glass", "what": "Thick rounded pills and lenses with bright rim highlights and a drawn-in distortion of the shapes behind them; controls float on top."},
+      {"name": "Frosted pane over a shape", "what": "One large frosted pane partly covering a single bold shape (disc, ring or bar) behind it; the content sits on the pane."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "white frosted panels over soft cyan, lime and coral shapes, on pale grey", "note": "Daylight glass; dark text and white borders."},
+      {"ground": "dark", "hues": "amber and soft white light, on graphite", "note": "Instrument-panel warmth; no navy and no purple."},
+      {"ground": "dark", "hues": "mint and teal light, on deep green-black", "note": "Cool without blue-purple; keep the glow faint."},
+      {"ground": "dark", "hues": "icy cyan and white, on true black or charcoal", "note": "The family's tech blue without the navy ground or any violet."},
+      {"ground": "saturated", "hues": "frosted panels over a vivid tangerine and hot-pink field", "note": "Colour behind the glass instead of darkness; the panels carry dark text."}
+    ],
+    "fonts": ["DM Sans", "Space Grotesk", "JetBrains Mono"],
+    "avoid": "The default look of taxonomy 1.4: dark navy ground, blue-purple glow, translucent cards in a centred symmetric stack, Inter, and one uniform spring entrance for every element."
+  },
+  "14": {
+    "family": "Diffuse gradient",
+    "variants": [
+      {"name": "Mesh gradient field", "what": "The whole frame is one smooth multi-point blend of neighbouring hues, with text set straight on it."},
+      {"name": "Grainy blur blobs", "what": "Two or three large soft blobs, heavily blurred, with visible fine grain; some edges stay partly crisp."},
+      {"name": "Focal glow", "what": "One large blurred bloom of colour behind a single headline or object; the rest of the frame stays plain."},
+      {"name": "Contoured gradient shapes", "what": "Shapes filled with soft gradients that keep a clear outline on one side while the other side melts into the ground."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "mint and sky blue melting into white", "note": "Cool and airy; the audit's suggested replacement for peach."},
+      {"ground": "light", "hues": "lemon, lime and a little tangerine, on white", "note": "Citrus blend; text near-black."},
+      {"ground": "saturated", "hues": "tangerine, raspberry and magenta blending edge to edge", "note": "Warm full-bleed field; white text over the deep areas, near-black over the light ones."},
+      {"ground": "mid", "hues": "terracotta, ochre and clay blended", "note": "Earthy and warm; grain makes it read as print."},
+      {"ground": "light", "hues": "one hue (cobalt or emerald) blooming out of white", "note": "Single-colour gradient; the deep core holds the contrast."}
+    ],
+    "fonts": ["DM Sans", "Instrument Serif", "Fraunces"],
+    "avoid": "Peach or rose blobs under grain on a cream ground (cream 7/9, peach 11/17, grain 11/17), described as 'a soft diffuse gradient' (3 tasks)."
+  },
+  "15": {
+    "family": "Line art / blueprint",
+    "variants": [
+      {"name": "Monoline illustration", "what": "Objects and scenes in one constant stroke weight with rounded ends and no fills."},
+      {"name": "Blueprint", "what": "Technical drawing with dimension lines, leader-line call-outs, section marks and a title block on a fine grid."},
+      {"name": "Exploded view", "what": "A product or mechanism pulled apart along axis lines into labelled parts."},
+      {"name": "Micrographics", "what": "Tiny labels, barcodes, registration marks, coordinates and regulatory-style icons on a grid around one line drawing."},
+      {"name": "Continuous line", "what": "A single unbroken line draws the whole figure or object, as in one-line drawing."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "black or graphite lines, on white", "note": "One ink; hierarchy by weight and size only."},
+      {"ground": "saturated", "hues": "white lines on blueprint blue", "note": "Cyanotype blue with flat lines; no glow."},
+      {"ground": "dark", "hues": "white lines with one signal-orange call-out, on charcoal", "note": "Dark technical sheet; the accent marks a single detail."},
+      {"ground": "light", "hues": "dark green lines over a fine grid, on pale green", "note": "Engineering-pad look; the grid is a lighter tint of the line colour."},
+      {"ground": "saturated", "hues": "black lines on safety orange", "note": "Utilitarian, like an equipment label."}
+    ],
+    "fonts": ["JetBrains Mono", "Space Mono", "Inter"],
+    "avoid": null
+  },
+  "16": {
+    "family": "Bauhaus / Constructivism",
+    "variants": [
+      {"name": "Bauhaus primitives", "what": "Large flat circles, squares and triangles balanced asymmetrically with bars and lowercase geometric sans; not necessarily one of each."},
+      {"name": "Constructivist diagonal", "what": "Type and bars thrust along a steep diagonal, wedges and segments cutting the frame, bold condensed capitals."},
+      {"name": "Typographic construction", "what": "Type set horizontally and vertically against thick bars and rules, numerals used as shapes; the page as a machine (New Typography)."},
+      {"name": "Bauhaus tile pattern", "what": "A square grid in which each cell holds a quarter-circle, half-circle, triangle or square, forming a modular pattern."}
+    ],
+    "palette_directions": [
+      {"ground": "mid", "hues": "black + vermilion, on concrete grey", "note": "Grey as the stock; red on one or two shapes only."},
+      {"ground": "light", "hues": "black and greys only, on white", "note": "Monochrome diagonals; geometry carries everything."},
+      {"ground": "light", "hues": "teal, coral and black, on pale grey", "note": "Off-primary Bauhaus; fills stay flat."},
+      {"ground": "saturated", "hues": "black and white shapes and type, on a full red field", "note": "Poster red as the ground, not as an accent."},
+      {"ground": "dark", "hues": "red, yellow and blue shapes, on black", "note": "Primaries kept, but on black; type in white or yellow."}
+    ],
+    "fonts": ["Archivo Black", "DM Sans", "Anton"],
+    "avoid": "Red circle + yellow triangle + black bar in primaries on cream (10/10 Bauhaus hex palettes), set in Bebas Neue or Space Grotesk (9/9)."
+  },
+  "17": {
+    "family": "Art Deco",
+    "variants": [
+      {"name": "Ornamental frame", "what": "A symmetric stepped frame with chevrons and fan corners encloses tall centred capitals."},
+      {"name": "Streamline Moderne", "what": "Speed lines, rounded corners and horizontal banding; ocean-liner and locomotive forms sweeping sideways."},
+      {"name": "Deco travel poster", "what": "Monumental simplified forms (tower, ship, train) in flat colour, geometric light rays and a bold capital title band."},
+      {"name": "Neo Deco pattern", "what": "A repeating scallop, fan or chevron pattern fills the field in thin metallic lines; type sits in a plain panel."}
+    ],
+    "palette_directions": [
+      {"ground": "dark", "hues": "silver lines and jade accents, on black", "note": "Silver or chrome in place of gold."},
+      {"ground": "light", "hues": "coral and mint with black linework, on white or pale mint", "note": "Seaside Deco pastels."},
+      {"ground": "saturated", "hues": "black and white ornament, on lacquer red", "note": "Bold poster red; no gold needed."},
+      {"ground": "mid", "hues": "chrome-white speed lines and one red stripe, on steel grey", "note": "Machine-age steel; suits streamlined forms."},
+      {"ground": "light", "hues": "black and emerald, on ivory", "note": "The family's only warm-paper option."}
+    ],
+    "fonts": ["Bebas Neue", "DM Serif Display", "Fraunces", "Playfair Display"],
+    "avoid": "Gold on black or dark green (6/6 Deco hex palettes) with fans or sunbursts (10/14), in Abril Fatface (5/8); hotels, galas and cinema marquees as subject or reference."
+  },
+  "18": {
+    "family": "Pixel art",
+    "variants": [
+      {"name": "8-bit game screen", "what": "Chunky sprites and tiles on a coarse grid with a score-and-lives HUD; three or four colours per sprite."},
+      {"name": "16-bit scene", "what": "A finer pixel grid with dithered shading and layered parallax backgrounds."},
+      {"name": "Digi-cute", "what": "Kawaii pixel characters, hearts and sparkles with one-tone pixel outlines, like stickers."},
+      {"name": "Isometric pixel", "what": "Rooms or buildings drawn in 2:1 isometric pixel lines with flat-shaded faces."}
+    ],
+    "palette_directions": [
+      {"ground": "dark", "hues": "white, lime, hot pink and sky blue, on black", "note": "Arcade set; four to six colours in total."},
+      {"ground": "light", "hues": "pastel pink, mint and lilac with dark plum outlines, on white", "note": "Soft and cute; outlines in one dark tone."},
+      {"ground": "mid", "hues": "four tones of one green, from pale olive to deep pine", "note": "Early-handheld look; nothing outside the four tones."},
+      {"ground": "saturated", "hues": "yellow, white and tomato sprites, on a cobalt field", "note": "Daytime game palette; dither instead of gradients."},
+      {"ground": "dark", "hues": "torch orange, gold and teal, on brown-black", "note": "Night or dungeon scene; dithering makes the light falloff."}
+    ],
+    "fonts": ["Press Start 2P", "VT323"],
+    "avoid": "Press Start 2P for all text (4/5 Pixel tasks that named a font)."
+  },
+  "19": {
+    "family": "Guochao",
+    "variants": [
+      {"name": "Window-flower paper-cut (剪纸窗花)", "what": "Symmetric paper-cut panels with negative-space patterns (flowers, lattice, auspicious motifs) framing the type."},
+      {"name": "Woodblock print (版画风)", "what": "Carved-line illustration with gouge marks, a few flat inks and thick black keylines, like a New-Year print."},
+      {"name": "Street-cool (潮酷风)", "what": "Vivid high-contrast colour, thick black outlines, fluorescent accents and heavy simplified Chinese display type; streetwear energy."},
+      {"name": "Flat Guochao (扁平风)", "what": "Flat vector waves, mountains, lattices and seals in bold blocks with minimal detail; a packaging feel."},
+      {"name": "Grain Guochao (噪点风)", "what": "Flat traditional motifs with heavy noise grain and soft gradient shading; a printed-poster texture."}
+    ],
+    "palette_directions": [
+      {"ground": "dark", "hues": "vermilion and fluorescent green with white, on black", "note": "Black-led Guochao; gold optional, not required."},
+      {"ground": "saturated", "hues": "white and yellow with black outlines, on a full Chinese-red field", "note": "Red as the whole field, not a trim."},
+      {"ground": "saturated", "hues": "vermilion and white, on mineral blue-green (石青 / 石绿)", "note": "Traditional mineral pigments pushed bright."},
+      {"ground": "light", "hues": "vermilion, ink black and fluorescent yellow, on white", "note": "Bright and graphic on plain white."},
+      {"ground": "mid", "hues": "orange-red and lemon with thick black outlines, on teal-grey (青灰)", "note": "A muted ground under loud motifs."}
+    ],
+    "fonts": ["ZCOOL QingKe HuangYou", "Ma Shan Zheng", "ZCOOL KuaiLe", "Noto Sans SC"],
+    "avoid": "Red + gold on cream (4/4 Guochao hex palettes) with cloud scrolls (6/10), in ZCOOL QingKe HuangYou (4/7); tea, mooncakes, lanterns and lions as the default subject."
+  },
+  "20": {
+    "family": "New Chinese / ink wash",
+    "variants": [
+      {"name": "Ink landscape (水墨山水)", "what": "Layered ink-wash mountains and mist in graded tones, a small figure or boat, generous blank space."},
+      {"name": "New Chinese layout (新中式版式)", "what": "A restrained modern grid with classical cues: vertical Song type, a thin frame or moon-gate circle, one motif; little or no wash."},
+      {"name": "Brush calligraphy (书法)", "what": "One or two large brush-written characters or strokes dominate, with small Song-type captions and empty space."},
+      {"name": "Abstract landscape (抽象山水)", "what": "Mountains and water reduced to thin contour lines or flat tonal bands, modern and geometric."}
+    ],
+    "palette_directions": [
+      {"ground": "light", "hues": "indigo ink in graded washes, on white", "note": "Indigo replaces black; no seal."},
+      {"ground": "dark", "hues": "pale grey ink and faint gold lines, on ink-black", "note": "Reversed ink; the gold stays low-opacity, no red."},
+      {"ground": "mid", "hues": "ink black and white, on celadon grey-green (青瓷)", "note": "Low-saturation ground; one tiny accent at most."},
+      {"ground": "mid", "hues": "ink black and white, on dusty lotus-root mauve (藕荷)", "note": "A traditional muted hue as the ground."},
+      {"ground": "light", "hues": "ink black and greys with one small vermilion accent, on warm rice paper", "note": "The family's only warm-paper option; the accent need not be a seal."}
+    ],
+    "fonts": ["ZCOOL XiaoWei", "Ma Shan Zheng", "Long Cang", "Noto Serif SC"],
+    "avoid": "Rice paper (cream or white) + black ink + a small red seal (8/8 ink-wash hex palettes, seal 10/11), in Noto Serif SC (6/7); tea as the default subject."
+  }
+}

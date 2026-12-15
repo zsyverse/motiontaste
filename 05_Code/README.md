@@ -25,6 +25,22 @@
 └── pyproject.toml
 ```
 
+## `workspace/`：流水线、造数据与评测
+
+`workspace/` 是本机数据工作区（`~/data`）里代码和说明的副本，目录结构与工作区一致，脚本之间按相对位置互相找：
+
+| 路径 | 内容 |
+| --- | --- |
+| `workspace/video_pipeline/` | 视频生成流水线（`pipeline/`）、智能体执行框架（`harness/`）、Remotion 渲染（`renderer/`） |
+| `workspace/work/pipeline/` | 教师模型造数据、审稿、修改、导出样本的脚本 |
+| `workspace/eval/` | 评测标准 `EVALUATION.md` 和评分脚本 `run_eval.py` |
+| `workspace/seed_sources/` | 素材来源、任务池的生成与检查脚本、划分脚本 `prompt_pool/build_training_splits.py` 和冻结的划分表 |
+| `workspace/dataset/` | 数据集各子集的说明（任务本体不进 git） |
+| `workspace/sft_data_20261212/` | 训练样本的格式说明和整理脚本 `prepare_sft.py`（样本在 Hugging Face：`zhoushengyao/motiontaste-sft-20261212`） |
+| `workspace/server_bundle_all_20261211/` | 在服务器上跑批的脚本 |
+
+不要直接改 `workspace/` 里的文件：在工作区改完后运行 `bash 05_Code/scripts/sync_from_workspace.sh` 重新同步（脚本不带数据、产物、`node_modules` 和 `.env`）。
+
 ## 本地开发（Mac / CPU）
 
 ```bash

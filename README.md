@@ -17,6 +17,18 @@
 | `09_Meetings/` | 组会记录（讨论纪要、TODO 追踪） |
 | `10_Weekly_Reports/` | 科研周报（按周汇总进展与下周计划） |
 
+## 代码、数据与论文在哪
+
+| 内容 | 位置 |
+| --- | --- |
+| 视频生成流水线、造数据脚本、评测、任务池脚本和各自的说明 | [`05_Code/workspace/`](05_Code/workspace/)（从本机数据工作区同步，先读其中的 `README.md`、`ARCHITECTURE.md`、`DATA_INVENTORY.md`） |
+| 训练代码（ms-swift SFT、verl GRPO） | [`05_Code/`](05_Code/) |
+| SFT 训练样本（1,377 条视频、8,188 个样本） | Hugging Face 私有数据集 [`zhoushengyao/motiontaste-sft-20261212`](https://huggingface.co/datasets/zhoushengyao/motiontaste-sft-20261212)；格式见 `05_Code/workspace/sft_data_20261212/DATA_FORMAT.md` |
+| 论文源文件（ACL 模板，中英各一份） | [`08_Paper_Writing/motiontaste_acl/`](08_Paper_Writing/motiontaste_acl/) |
+| 周报 | [`10_Weekly_Reports/`](10_Weekly_Reports/) |
+
+任务池、数据集划分、审稿记录、各批次工作区和成片体积大，不进 git，只在本机数据工作区和其备份里；清单见 `05_Code/workspace/DATA_INVENTORY.md`。
+
 ## 命名规范建议
 
 - 按时间排序的文档统一使用 `YYYY-MM-DD_主题.md`（如 `2026-12-09_kickoff.md`）。

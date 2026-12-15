@@ -1,0 +1,7 @@
+{
+  "name": "gpt-video-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lean v1.0 Planner + Compiler + parallel Segment Coder + Remotion TransitionSeries renderer"
+}
