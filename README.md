@@ -8,6 +8,7 @@ MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态�
 | --- | --- |
 | [`TRAINING.md`](TRAINING.md) | 要训练什么：模型、数据、步骤、哪些已定、哪些未定 |
 | [`EVAL_DATASETS.md`](EVAL_DATASETS.md) | 评测数据集：测试集、验证集、外部评测集，各自的位置和用法 |
+| [`06_Experiments/SERVER_TASKS.md`](06_Experiments/SERVER_TASKS.md) | 服务器任务清单：要跑哪些实验、用什么框架、具体命令 |
 | [`05_Code/workspace/README.md`](05_Code/workspace/README.md) | 生成流水线和数据的总体说明 |
 
 ## 目录

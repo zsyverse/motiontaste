@@ -66,3 +66,7 @@ tensorboard/
 *.nav
 *.snm
 *.vrb
+
+# 推理和评测生成的批次目录
+05_Code/workspace/video_pipeline/batch_*/
+05_Code/workspace/video_pipeline/val_t2v_i2v.jsonl
