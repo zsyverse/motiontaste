@@ -5,11 +5,11 @@ model: Qwen/Qwen3.5-9B
 train_type: lora
 torch_dtype: bfloat16
 
-# 数据集（由 scripts/prepare_sft_data.py 生成，含 messages + images + 轮次级 loss mask）
+# 数据集（由 workspace/sft_data_20261212/prepare_sft.py 生成，步骤见仓库根目录 TRAINING.md）
 dataset:
-  - data/sft_train.jsonl
+  - data/sft/train.jsonl
 val_dataset:
-  - data/sft_val.jsonl
+  - data/sft/val.jsonl
 split_dataset_ratio: 0.0
 
 # 多模态与长上下文设置

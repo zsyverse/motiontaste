@@ -6,9 +6,9 @@ train_type: full
 torch_dtype: bfloat16
 
 dataset:
-  - data/sft_train.jsonl
+  - data/sft/train.jsonl
 val_dataset:
-  - data/sft_val.jsonl
+  - data/sft/val.jsonl
 split_dataset_ratio: 0.0
 
 # 长视频续写段（含 Reference Code + 多帧锚点图）需更长上下文与序列并行

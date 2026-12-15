@@ -1,46 +1,61 @@
 # motiontaste
 
-科研项目工作空间（Research Workspace），用于统一管理文献调研、科研笔记、代码实现、实验记录与论文撰写。
+MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态图形视频。本仓库放代码、说明、评测数据集、任务划分和论文源文件；换一台电脑 `git clone` 后即可继续工作。
 
-## 目录结构
+## 先读这三份
 
-| 目录 | 说明 |
+| 文件 | 内容 |
 | --- | --- |
-| `01_Literature/` | 文献阅读与管理（文献列表、BibTeX、分类索引） |
-| `02_Research_Notes/` | 科研笔记（基础概念、数学推导、技术梳理） |
-| `03_Research_Ideas/` | 科研创新想法（Idea 卡片、可行性分析） |
-| `04_Paper_Reading/` | 论文精读笔记（结构化精读模板与归档） |
-| `05_Code/` | 科研代码（Python + `uv` 工程化管理） |
-| `06_Experiments/` | 实验记录（实验设计、超参配置、运行日志与结论） |
-| `07_Results/` | 实验结果（汇总表格、最终图表；大体积原始输出由 `.gitignore` 忽略） |
-| `08_Paper_Writing/` | 论文撰写（LaTeX/Markdown 稿件、图表素材、投稿材料） |
-| `09_Meetings/` | 组会记录（讨论纪要、TODO 追踪） |
-| `10_Weekly_Reports/` | 科研周报（按周汇总进展与下周计划） |
+| [`TRAINING.md`](TRAINING.md) | 要训练什么：模型、数据、步骤、哪些已定、哪些未定 |
+| [`EVAL_DATASETS.md`](EVAL_DATASETS.md) | 评测数据集：测试集、验证集、外部评测集，各自的位置和用法 |
+| [`05_Code/workspace/README.md`](05_Code/workspace/README.md) | 生成流水线和数据的总体说明 |
 
-## 代码、数据与论文在哪
+## 目录
 
-| 内容 | 位置 |
+| 目录 | 内容 |
 | --- | --- |
-| 视频生成流水线、造数据脚本、评测、任务池脚本和各自的说明 | [`05_Code/workspace/`](05_Code/workspace/)（从本机数据工作区同步，先读其中的 `README.md`、`ARCHITECTURE.md`、`DATA_INVENTORY.md`） |
-| 训练代码（ms-swift SFT、verl GRPO） | [`05_Code/`](05_Code/) |
-| SFT 训练样本（1,377 条视频、8,188 个样本） | Hugging Face 私有数据集 [`zhoushengyao/motiontaste-sft-20261212`](https://huggingface.co/datasets/zhoushengyao/motiontaste-sft-20261212)；格式见 `05_Code/workspace/sft_data_20261212/DATA_FORMAT.md` |
-| 论文源文件（ACL 模板，中英各一份） | [`08_Paper_Writing/motiontaste_acl/`](08_Paper_Writing/motiontaste_acl/) |
-| 周报 | [`10_Weekly_Reports/`](10_Weekly_Reports/) |
+| `01_Literature/` | 文献列表、BibTeX、分类索引 |
+| `05_Code/` | 训练配置和脚本（ms-swift SFT、verl GRPO） |
+| `05_Code/workspace/` | 生成流水线、造数据脚本、评测、数据集，说明见 [`05_Code/README.md`](05_Code/README.md) |
+| `06_Experiments/` | 实验记录 |
+| `07_Results/` | 实验结果汇总 |
+| `08_Paper_Writing/motiontaste_acl/` | 论文源文件（ACL 模板，中英各一份） |
+| `10_Weekly_Reports/` | 周报 |
 
-任务池、数据集划分、审稿记录、各批次工作区和成片体积大，不进 git，只在本机数据工作区和其备份里；清单见 `05_Code/workspace/DATA_INVENTORY.md`。
+## 数据在哪
 
-## 命名规范建议
+| 数据 | 位置 |
+| --- | --- |
+| 测试集 400 条、验证集 500 条及其图片和参考视频 | 本仓库 `05_Code/workspace/dataset/`、`seed_sources/prompt_pool/assets/`、`work/refs/` |
+| 训练任务（SFT 8,000 条、精选 10,000 条、两个 RL 集各 2,000 条、备用 12,395 条） | 本仓库 `05_Code/workspace/dataset/train/` |
+| SFT 训练样本（1,377 条视频、8,188 个样本，约 2.3 GB） | Hugging Face 私有数据集 `zhoushengyao/motiontaste-sft-20261212` |
+| 任务池本体、审稿记录、各批次工作区和成片、训练任务的图片素材 | 不在仓库里，只在原电脑的 `~/data` 和它的备份里；清单见 `05_Code/workspace/DATA_INVENTORY.md` |
 
-- 按时间排序的文档统一使用 `YYYY-MM-DD_主题.md`（如 `2026-12-09_kickoff.md`）。
-- 实验记录使用 `exp001_简短描述.md`，与代码配置及结果目录保持一致编号。
-- 论文精读笔记使用 `YYYY_会议简称_论文简称.md`（如 `2025_CVPR_MotionTaste.md`）。
-
-## 代码环境快速开始
-
-代码位于 [`05_Code/`](05_Code/)，使用 [`uv`](https://docs.astral.sh/uv/) 管理 Python 环境：
+## 在新电脑上开始
 
 ```bash
-cd 05_Code
-uv sync
-uv run pytest
+git clone https://github.com/zsyverse/motiontaste.git && cd motiontaste
+
+# 渲染依赖（Node.js、无头浏览器）和 Python 依赖
+bash 05_Code/workspace/server_bundle_all_20261211/setup.sh   # 脚本针对服务器包的目录结构，见下
+# 等价的手动步骤：
+cd 05_Code/workspace/video_pipeline && npm install
+node -e "import('@remotion/renderer').then(r => r.ensureBrowser())"
+python3 -m pip install pillow requests
+
+# 训练样本
+cd ../.. && hf download zhoushengyao/motiontaste-sft-20261212 --repo-type dataset --local-dir data/raw
 ```
+
+- `setup.sh` 假定 `video_pipeline/` 在它旁边，在本仓库里请用上面的手动步骤。
+- 模型密钥放在 `05_Code/workspace/video_pipeline/.env`（不进 git）：`OPENAI_API_KEY`、`MINIMAX_API_KEY`；自建 vLLM 的地址用环境变量 `LOCAL_LLM_BASE_URLS`，智能体执行框架的密钥用 `HARNESS_API_KEY`。
+- 造数据和默认评委要用 Codex CLI，需另行安装并登录。
+
+## 同步规则
+
+`05_Code/workspace/`、`08_Paper_Writing/motiontaste_acl/` 和周报是从原电脑的 `~/data` 同步来的：在 `~/data` 改完后运行 `bash 05_Code/scripts/sync_from_workspace.sh`，再提交推送。换到新电脑后没有 `~/data`，直接在仓库里改即可，不要再运行这个脚本。
+
+## 命名规范
+
+- 按时间排序的文档用 `YYYY-MM-DD_主题.md`。
+- 实验记录用 `exp001_简短描述.md`，与配置和结果目录用同一编号。
