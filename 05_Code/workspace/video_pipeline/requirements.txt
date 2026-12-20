@@ -1,0 +1,5 @@
+# Offline audits and harness, tested with Python 3.14. Python 3.11+ is required.
+Jinja2==3.1.6
+Pillow==12.1.1
+requests==2.33.1
+tokenizers==0.23.3

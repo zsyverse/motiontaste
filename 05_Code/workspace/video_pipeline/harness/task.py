@@ -2,7 +2,9 @@
 
 2026-12-11 加了 read_file（模型要能看 compile 生成的 src/theme.ts）。数据转换脚本（data/work/pipeline/trajectory_tools.py）
 直接导入这里的 AGENT_SYSTEM 和 AGENT_TOOLS，并把 Codex 读 src/theme.ts、src/Root.tsx 的操作还原成 read_file；
-改这里的文字后要重新转换、导出智能体样本。"""
+改这里的文字后要重新转换、导出智能体样本。
+2026-12-16 按执行框架自己的工具重写了任务说明（去掉 PLAN_FORMAT.md 和给 Codex 看的要求，列明每个工具能接受什么）：
+此前的智能体样本和用它们训练的权重对应旧文字，旧版在 .cache/harness_backup_20261216/。"""
 from pathlib import Path
 
 from pipeline.planner_v1 import PLANNER_SYSTEM_PROMPT
@@ -22,9 +24,9 @@ AGENT_TOOLS = [
 
 AVAILABLE = '`remotion` (useCurrentFrame, interpolate, spring, Sequence, AbsoluteFill, Easing…), `@remotion/transitions`, `@remotion/shapes`, `@remotion/paths`, `@remotion/motion-blur`, `@remotion/three` + `three` + `@react-three/fiber`, `simplex-noise`, `lucide-react`, Tailwind v4 classes. Fonts already loaded (use these family names): Inter Variable, JetBrains Mono Variable, Space Grotesk Variable, DM Sans Variable, Playfair Display Variable, Orbitron Variable, Noto Sans SC Variable, Noto Serif SC Variable, Nunito Variable, Fredoka Variable, Fraunces Variable, Caveat Variable, Space Mono, Archivo Black, Anton, Bebas Neue, Abril Fatface, DM Serif Display, Instrument Serif, Press Start 2P, VT323.'
 
-TASK = """# Task: make this video as a professional motion designer would, and deliver it in our data format
+TASK = """# Task: make this video as a professional motion designer would
 
-You are in a Remotion project (this directory is your workspace). Design and build one finished video from the brief below. You decide the visual idea, the layout, the motion and how many times you check and revise. What is fixed is only the **format of the delivery**, because the result becomes training data: the plan teaches a planner model, `Shared.tsx` teaches a model that writes the shared components from the plan, and each segment file teaches a coder model that gets the plan, the theme, `Shared.tsx` and the previous segment.
+Design and build one finished video from the brief below. You decide the visual idea, the layout, the motion and how many times you check and revise. The format of the delivery is fixed.
 
 ## Brief (verbatim from the client)
 
@@ -36,7 +38,7 @@ You are in a Remotion project (this directory is your workspace). Design and bui
 
 ## What to deliver
 
-1. `video_plan.json`: the plan of the whole video, in the format described in `PLAN_FORMAT.md` (segments → shots, durations, the on-screen copy in `required_texts`, layout described in words, motion beats, end state). Shot durations must add up to exactly {dur} s. `required_texts` lists only copy a viewer reads as words (titles, labels, captions, values the brief calls out), at most 10 per shot: numbers of an array, table, axis or counter are described in `layout`, not listed.
+1. `video_plan.json`: the plan of the whole video, in the plan format given at the end of this message (segments → shots, durations, the on-screen copy in `required_texts`, layout described in words, motion beats, end state). Shot durations must add up to exactly {dur} s. `required_texts` lists only copy a viewer reads as words (titles, labels, captions, values the brief calls out), at most 10 per shot: numbers of an array, table, axis or counter are described in `layout`, not listed.
    Run `./compile.sh` after writing or changing it: it validates the plan and generates `src/theme.ts` (`THEME` and `CANVAS` from your `design_tokens`), `src/Root.tsx` (plays the segments back to back) and `src/LayoutProbe.tsx` (measurement only). Never edit those files.
 2. `src/Shared.tsx`: the components and helpers used by more than one segment (the plan's `reusable_components`, the frame/backdrop system, animation helpers). Components may animate.
 3. `src/Segment_<N>.tsx`, one file per segment of the plan (`Segment_1.tsx` for `seg_1`, …), each exporting `export const SegmentScene: React.FC`. Frame 0 is the start of that segment; it lasts the segment's duration. It draws the full frame itself (background included) and implements all shots of that segment as the plan describes them.
@@ -45,15 +47,15 @@ Import rules (checked by `./validate.sh`): a segment file may import only packag
 
 **The plan must match the video.** If you change the video while revising, update `video_plan.json` so it still describes what is on screen, then run `./compile.sh` again.
 
-## Explain your work (this is part of the delivery)
+## Your tools
 
-Your explanations become the reasoning a smaller model learns from, so write them for a colleague who will redo the job:
+You act only through the tools; there is no shell.
 
-- `video_plan.json` has a top-level `design_notes` string (60–150 words): the visual idea and why it fits this brief, why the video is split into these segments and shots, and what each segment must make clear to the viewer.
-- Before each step, write 1–3 sentences in your reply saying what you are about to do and why (e.g. which segment you write next and how it builds on the shared components).
-- After you look at stills or the audit output and before you change any file, write what you saw (which frame, which element, what is wrong or what works) and what you will change.
-
-Be concrete: name elements, frames, timings, colours. Avoid empty phrases such as "for a better effect" or "to improve quality".
+- `write_file` / `edit_file` accept only `video_plan.json`, `src/Shared.tsx` and `src/Segment_<N>.tsx`. Write one code file per reply. To change a file that already works, use `edit_file` instead of rewriting it.
+- `read_file` reads `video_plan.json` and existing files under `src/`. The workspace starts empty, and everything you need to know is in this message: start with the plan.
+- `run` takes exactly one of these per call, with nothing added (no `&&`, `ls`, `cat`): `./compile.sh`, `./validate.sh`, `./audit.sh`, `./check.sh 0,120,450`, `./check.sh full`.
+- `view_images` takes 1 to 4 paths per call, e.g. `out/stills/frame_00120.jpeg`.
+- Every reply must contain a tool call. When the video is done, call `finish`, alone in its reply.
 
 ## Rules for the code
 
@@ -61,29 +63,30 @@ Be concrete: name elements, frames, timings, colours. Avoid empty phrases such a
 - Use colours and fonts from `THEME` where it makes sense; you may add named colours to `design_tokens.palette` in the plan.
 - Everything is driven by `useCurrentFrame()`: no CSS transitions/animations, no `Math.random()` (use a seeded function), no timers. No network, no external assets: draw everything in code.
 - Render each `required_texts` text as one text element with exactly that text (do not split one text into separately positioned pieces), so the measurement can find it.
-- Only read and write inside this workspace (`../../node_modules/` may be read for type definitions).
 
 ## How to check your work
 
-- `./check.sh 0,120,450` renders those frames of the whole video to `out/stills/frame_00000.jpeg` etc. (prints `exit=0` on success, or the error). Look at the stills with your image viewing tool, as often as you need.
+- `./validate.sh` checks the files, the import rules and the TypeScript (undefined names, wrong props, missing exports). It takes a few seconds: run it after writing code and before rendering.
+- `./check.sh 0,120,450` renders those frames of the whole video to `out/stills/frame_00000.jpeg` etc. (prints `exit=0` on success, or the error). Frames run from 0 to duration × 30 − 1. Look at the stills with `view_images`: the start, middle and end of every shot, not only one frame.
 - `./audit.sh` renders sample frames of every shot and measures them: each `required_texts` text must be on screen, clearly visible and shown long enough; text must not overlap other text, be clipped, or ghost across a shot change. It prints `verdict: ACCEPT`, `REVIEW` (should-fix items) or `REJECT` (must-fix items).
-- Before finishing: `./validate.sh` must print `OK`, `./audit.sh` must print `ACCEPT` (or `REVIEW` only for items you judge to be false alarms — say which in your reply), then run `./check.sh full` once to render `out/final.mp4` (must print `exit=0`).
+- Before finishing: `./validate.sh` must print `OK`, `./audit.sh` must print `ACCEPT` (or `REVIEW` only for items you judge to be false alarms — say which in the `finish` summary), then run `./check.sh full` once to render `out/final.mp4` (must print `exit=0`) and call `finish`.
 
 ## Quality bar
 
-The result should look like the work of a strong motion-design studio, not a template: a clear visual idea for this subject, considered colour and typography, purposeful motion that explains or sells, clean composition with no overlapping or clipped text, and every text readable long enough. Follow the brief's content, text and timing exactly where it is specific.
+The result should look like the work of a strong motion-design studio, not a template: a clear visual idea for this subject, considered colour and typography, purposeful motion that explains or sells, clean composition with no overlapping or clipped text, and every text readable long enough. Follow the brief's content, text and timing exactly where it is specific. Draw only what the brief or your visual idea needs: a grid, margins or columns named in the brief are for aligning things and stay invisible unless the brief asks to see them.
 
-When done, reply with a short summary of the visual idea and anything you could not do.
+Draw real subjects with enough detail to be recognised at a glance (a tram has wheels, windows and a pole), not stand-in rectangles and circles.
+
+In the `finish` summary, state the visual idea in short and anything you could not do.
 """
 
 
 def plan_format() -> str:
-    """规划格式说明（PLAN_FORMAT.md）：由规划提示词改写开头和结尾得到。"""
+    """规划格式说明（附在任务说明后面）：由规划提示词改写开头和结尾得到。"""
     fmt = PLANNER_SYSTEM_PROMPT
     intro = fmt.split("\n", 1)[0]
-    fmt = fmt.replace(intro, "# Plan format (`video_plan.json`)\n\nThe plan is a training target for a planner model, and each segment of it is "
-                      "the input a coder model will get, so it must describe everything needed to draw each segment. Write it in this "
-                      "format and follow these rules.", 1)
+    fmt = fmt.replace(intro, "# Plan format (`video_plan.json`)\n\nThe plan must describe everything needed to draw each segment. "
+                      "Write it in this format and follow these rules.", 1)
     return fmt.replace("Output exactly one valid JSON object and nothing else.", "The file must be one valid JSON object.")
 
 

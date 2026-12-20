@@ -14,24 +14,8 @@ COMMON=(-a --prune-empty-dirs --delete --delete-excluded
         --exclude='.env*' --exclude='node_modules/' --exclude='__pycache__/' --exclude='.cache/'
         --exclude='.remotion/' --exclude='.DS_Store')
 
-# 顶层说明
-rsync -a "$SRC"/README.md "$SRC"/ARCHITECTURE.md "$SRC"/DATA_INVENTORY.md "$WS"/
-
-# ---- 生成流水线（现行：分阶段 run_v2 + 智能体执行框架 harness）----
-# 不收只有旧的逐镜头流程（run_v1）才用的模块，也不收各批次和试跑工程的工作区
-rsync "${COMMON[@]}" \
-  --exclude='/batch_*' --exclude='/project_*' \
-  --exclude='/pipeline/run_v1.py' --exclude='/pipeline/shot_coder.py' --exclude='/pipeline/preview.py' \
-  --exclude='/pipeline/storyboard.py' --exclude='/pipeline/batch_run.py' --exclude='/pipeline/export_samples.py' \
-  --include='/pipeline/' --include='/pipeline/*.py' \
-  --include='/harness/' --include='/harness/*.py' \
-  --include='/renderer/' --include='/renderer/**' \
-  --include='/README.md' --include='/tsconfig.json' --include='/.gitignore' --include='/pipeline_overview.png' \
-  --exclude='*' \
-  "$SRC"/video_pipeline/ "$WS"/video_pipeline/
-# package.json：本机那份没有列依赖（依赖是直接装在 node_modules 里的），用服务器包里锁定版本的那份
-PKG=$(ls -d "$SRC"/server_bundle_*/video_pipeline/package.json | tail -1)
-cp "$PKG" "$WS"/video_pipeline/package.json
+# 同步现行代码，不删除已有模块。
+python3 "$REPO/05_Code/scripts/sync_code.py" "$SRC"
 
 # ---- 造训练数据、维护任务的脚本 ----
 P="$SRC"/work/pipeline

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run the renderer with an empty environment and a private loopback network.
+set -eu
+: "$MT_TMP" "$MT_RUNTIME"
+exec /usr/bin/env -i PATH=/opt/node/bin:/usr/bin:/bin HOME=/tmp \
+  LANG=C.UTF-8 TMPDIR=/tmp RENDER_CONCURRENCY="${RENDER_CONCURRENCY:-1}" \
+  OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2 GOMAXPROCS=2 \
+  /usr/bin/bwrap --unshare-all --die-with-parent --new-session \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib64 /lib64 --symlink usr/lib /lib \
+  --dev /dev --proc /proc --tmpfs /tmp --tmpfs /dev/shm \
+  --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/fonts /etc/fonts \
+  --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf \
+  --ro-bind "$MT_RUNTIME/deb12/lib/x86_64-linux-gnu" /opt/libc \
+  --ro-bind "$MT_RUNTIME/node" /opt/node --bind "$MT_TMP" "$MT_TMP" --chdir "$PWD" \
+  /opt/node/bin/node "$@"

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; media-src 'self' file:; img-src 'self' file:; base-uri 'none'">
+<title>MotionTaste · 视频代码训练集</title>
+<link rel="stylesheet" href="assets/site.css">
+<script defer src="assets/data.js"></script>
+<script defer src="assets/sft.js"></script>
+</head>
+<body>
+<header class="top shell">
+<a class="brand" href="#"><span class="mark"></span>MotionTaste</a>
+<nav><a href="#explore">逐条浏览</a><a href="#training">训练格式</a><a href="#quality">质量与费用</a><a id="trial" href="../singleturn_20261220/index.html">LoRA 对照 ↗</a></nav>
+</header>
+<main class="shell">
+<section class="hero">
+<div class="intro">
+<p class="kicker"><span class="dot"></span> DeepSeek Flash　/　Qwen3.5-9B</p>
+<h1>视频代码训练集<span class="accent">.</span></h1>
+<p class="lede">从一段需求到一支可播放的短片。每条完整轨迹保留模型写入的文件、工具反馈、画面和修复过程。单轮样本可独立训练规划与代码。</p>
+<div class="buttons"><a class="button" id="download" href="release.zip" download>下载训练包 ↓</a><a class="button line" id="guide" href="release/README.md">读取说明 ↗</a></div>
+<p id="size" class="caption"></p>
+</div>
+<div class="player">
+<video id="featured" preload="none" controls playsinline muted aria-label="教师单轮视频预览"></video>
+<div class="bar"><span id="feature-label" class="film-title"></span><a id="feature-src" download>源码 ↓</a></div>
+<p id="description" class="caption"></p>
+<div id="picker" class="picker" aria-label="切换教师单轮成片"></div>
+</div>
+</section>
+<div id="metrics" class="metrics"></div>
+<p class="caption" id="overlap"></p>
+<section class="block" id="explore">
+<div class="heading"><div><div class="kicker">01 / COLLECTION</div><h2>看视频，核对训练行</h2></div><p>打开任一题，查看完整成片、实际工具画面和最终代码。搜索支持中文、英文、视频编号和任务 ID。</p></div>
+<div class="panel">
+<div class="filters">
+<label>查找视频<input id="search" type="search" placeholder="链表、cloud、pp-v10-0025 …"></label>
+<label>数据流<select id="stream"><option value="agent">完整轨迹</option><option value="plan">单轮 · 规划</option><option value="scene">单轮 · 场景</option><option value="direct">单轮 · 一次写齐</option><option value="repair">纠错前缀</option></select></label>
+<label>划分<select id="split"><option value="train">训练</option><option value="validation">验证</option></select></label>
+<label>推理上限 / 每轮<select id="cap"><option value="0">全部长度</option><option value="512">≤ 512</option><option value="1024">≤ 1,024</option><option value="2048">≤ 2,048</option><option value="4096">≤ 4,096</option><option value="8192">≤ 8,192</option></select></label>
+<label>来源标记<select id="licence"><option value="">全部来源</option><option value="open">open</option><option value="nc">nc</option><option value="gpl">gpl</option></select></label>
+</div>
+<div class="bar filter-meta"><p id="count" aria-live="polite"></p><div class="buttons"><label class="check"><input id="paired" type="checkbox" disabled> 只看相同计划配对</label><button id="clear" class="subtle">重置筛选</button></div></div>
+<div id="list" class="records"></div>
+<div class="bar pages"><p id="page"></p><div class="buttons"><button id="prev">← 上一页</button><button id="next">下一页 →</button></div></div>
+<div class="command"><code id="example"></code><button id="copy">复制</button></div>
+<p id="cmd-note" class="caption">命令在解压后的 release 目录运行。每条样本单独读取，不对推理和代码做截断。</p>
+</div>
+</section>
+<section class="block" id="training">
+<div class="heading"><div><div class="kicker">02 / TRAINING</div><h2>从单轮到完整轨迹</h2></div><p>同一个视频需求可以支持几种学习任务。先按来源隔离训练和验证，再提取各自可用的回答。</p></div>
+<div class="columns" id="streams"></div>
+<div class="panel stat-panel">
+<div class="bar"><h3>推理和监督长度</h3><span class="pill">Qwen 实际编码</span></div>
+<div class="scroll"><table><thead><tr><th>训练分组</th><th>行数</th><th>推理中位数</th><th>推理 P95</th><th>监督 token</th><th>推理占比</th><th>最大上下文</th></tr></thead><tbody id="lengths"></tbody></table></div>
+<p class="caption">中位数与 P95 按参与损失的助手回合统计。推理占比按监督 token 加权。最大上下文包含输入、图像和答案。</p>
+<div class="budget"><div><h3>缩短训练中的推理段</h3><p>选一个上限，比较能留下多少样本。只要某个受监督回合超过上限，就跳过整条记录。</p><div id="choices" class="picker"></div></div>
+<div id="bars" class="bars" aria-live="polite"></div></div>
+<p class="caption" id="pairInfo"></p>
+</div>
+</section>
+<section class="block" id="quality">
+<div class="heading"><div><div class="kicker">03 / AUDIT</div><h2>一条数据怎样入库</h2></div><p>视频是否可解码、代码是否有效和画面是否符合需求，是三个需要分别核对的问题。</p></div>
+<div class="audit-grid">
+<article class="panel"><h3>原始题库与交付范围</h3><div id="inventory"></div></article>
+<article class="panel"><h3>DeepSeek 补写与筛除</h3><div id="intake"></div></article>
+<article class="panel"><h3>完整性与局限</h3><div id="quality-copy"></div></article>
+<article class="panel"><h3>账户结算</h3><div id="billing"></div></article>
+</div>
+</section>
+<footer><span>MotionTaste　·　离线研究数据</span><div class="buttons"><a id="stats" href="release/statistics.json">长度统计 ↗</a><a id="checks" href="release/verified.json">处理器回执 ↗</a><a id="hash" href="release/SHA256SUMS">校验表 ↗</a></div></footer>
+</main><noscript>请在本地浏览器中开启 JavaScript 以加载数据表。</noscript></body></html>

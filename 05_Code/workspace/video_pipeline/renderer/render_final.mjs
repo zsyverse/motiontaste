@@ -45,7 +45,8 @@ const projectDir = path.resolve(args.project);
 const outMp4 = path.resolve(args.out);
 const srcDir = path.join(projectDir, 'src');
 const publicDir = path.join(projectDir, 'public');
-const bundleDir = path.join(os.tmpdir(), `gpt-video-final-bundle-${process.pid}`);
+// Renderers running in different PID namespaces may all have the same PID.
+const bundleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpt-video-final-bundle-'));
 
 const reportPath = args.report ? path.resolve(args.report) : null;
 const smokeDir = path.resolve(args['smoke-dir'] || path.join(path.dirname(outMp4), 'smoke'));

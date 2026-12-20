@@ -1,9 +1,13 @@
 {
-  "name": "video-pipeline",
+  "name": "motiontaste-video-pipeline",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Remotion renderer for the contract data flow (versions pinned to the ones used locally on 2026-12-11)",
+  "description": "MotionTaste video agent, offline trajectory audits and Remotion runtime",
+  "scripts": {
+    "test": "python3 -B -m unittest discover -s harness -t . && python3 -B -m unittest discover -s tests -t .",
+    "audit": "python3 -B . audit"
+  },
   "dependencies": {
     "@fontsource-variable/caveat": "5.3.0",
     "@fontsource-variable/dm-sans": "5.3.0",
@@ -23,14 +27,9 @@
     "@fontsource/bebas-neue": "5.3.0",
     "@fontsource/dm-serif-display": "5.3.0",
     "@fontsource/instrument-serif": "5.3.0",
-    "@fontsource/long-cang": "5.3.0",
-    "@fontsource/ma-shan-zheng": "5.3.1",
     "@fontsource/press-start-2p": "5.3.0",
     "@fontsource/space-mono": "5.3.0",
     "@fontsource/vt323": "5.3.0",
-    "@fontsource/zcool-kuaile": "5.3.0",
-    "@fontsource/zcool-qingke-huangyou": "5.3.0",
-    "@fontsource/zcool-xiaowei": "5.3.0",
     "@react-three/fiber": "9.8.2",
     "@remotion/bundler": "4.0.545",
     "@remotion/motion-blur": "4.0.545",
@@ -40,16 +39,19 @@
     "@remotion/tailwind-v4": "4.0.545",
     "@remotion/three": "4.0.545",
     "@remotion/transitions": "4.0.545",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "@types/three": "0.187.0",
     "lucide-react": "1.76.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.545",
     "simplex-noise": "4.0.3",
     "tailwindcss": "4.3.5",
-    "three": "0.187.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "typescript": "7.0.2"
   }
 }

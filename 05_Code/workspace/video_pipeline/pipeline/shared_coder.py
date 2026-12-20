@@ -238,5 +238,3 @@ def generate_shared_assets(
     index = "".join(f"export * from './Shared_{n}';\n" for n in passed) or "export {};\n"
     out_path.write_text(index, encoding="utf-8")
     return read_shared_code(src_dir)
-
-

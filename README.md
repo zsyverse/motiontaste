@@ -2,7 +2,17 @@
 
 MotionTaste：让开源小模型（Qwen3.5-9B）写 Remotion 代码生成动态图形视频。本仓库放代码、说明、评测数据集和任务划分；换一台电脑 `git clone` 后即可继续工作。
 
-## 先读这三份
+## 视频生成与训练数据
+
+[MotionTaste-1K](https://huggingface.co/datasets/zhoushengyao/MotionTaste-1K) 提供 1,000 条完整轨迹、原始视频、源码和 Qwen 训练分片。第 501–550 条用于验证，其余 950 条可用于训练。
+
+- [生成与测试](05_Code/workspace/video_pipeline/README.md) 介绍 Python 依赖、Remotion 渲染环境和测试命令。
+- [四工具轨迹](05_Code/workspace/video_pipeline/motion1000/view1k/README.md) 说明如何采集、验收和打包完整对话。
+- [单轮 SFT](05_Code/workspace/video_pipeline/motion1000/singleturn/) 包含规划、场景实现和直接生成的数据处理、训练与评测脚本。
+
+工作区文档里指向本地实验报告、权重和论文的链接需要相应的本地文件。集群脚本中的 SSH 别名、作业号、分区和路径需要按部署环境设置。只同步代码时，在仓库根目录运行 `python3 05_Code/scripts/sync_code.py ~/data`。
+
+## 项目指南
 
 | 文件 | 内容 |
 | --- | --- |

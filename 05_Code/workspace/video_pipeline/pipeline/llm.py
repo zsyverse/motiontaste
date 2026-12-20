@@ -93,6 +93,11 @@ def is_local_model(model: str) -> bool:
     return model.lower().startswith("qwen")
 
 
+def is_deepseek_model(model: str) -> bool:
+    """DeepSeek 官方接口（开源权重的教师模型，例如 deepseek-flash）：默认开思考，思考原文在 reasoning_content 里返回。"""
+    return model.lower().startswith("deepseek")
+
+
 def _local_base_url() -> str:
     """LOCAL_LLM_BASE_URLS：逗号分隔的多个地址（每张显卡一个服务），按请求轮询。"""
     raw = os.environ.get("LOCAL_LLM_BASE_URLS") or "http://127.0.0.1:31064/v1,http://127.0.0.1:31067/v1"
@@ -106,6 +111,8 @@ def load_api_key(model: str = "gpt-4.1") -> tuple[str, str]:
         return _local_base_url(), "EMPTY"
     if model.lower().startswith("minimax"):
         return "https://api.minimaxi.com/v1", _load_env_var("MINIMAX_API_KEY")
+    if is_deepseek_model(model):
+        return "https://api.deepseek.com/v1", _load_env_var("DEEPSEEK_API_KEY")
     return "https://api.openai.com/v1", _load_env_var("OPENAI_API_KEY")
 
 
@@ -274,6 +281,9 @@ def chat_completion_ex(
         "max_tokens": max(max_tokens, 24576) if is_minimax else max_tokens,
     }
     is_local = is_local_model(model)
+    if is_deepseek_model(model):  # 思考也计入 max_tokens，给足余量；生成时间长，放宽超时
+        payload["max_tokens"] = max(max_tokens, 65536)
+        timeout = max(timeout, 1800)
     if is_minimax:
         payload["reasoning_effort"] = "low"
     if is_local:
@@ -337,7 +347,8 @@ def chat_completion_ex(
             continue
         _log_call(
             {"tag": tag, "meta": meta or {}, "model": model, "temperature": payload["temperature"],
-             "truncated": truncated, "usage": usage, "reply": content},
+             "truncated": truncated, "usage": usage, "reply": content,
+             "reasoning": (choice.get("message") or {}).get("reasoning_content") or (choice.get("message") or {}).get("reasoning") or ""},
             messages,
         )
         return content, truncated

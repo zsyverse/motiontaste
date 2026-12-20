@@ -9,6 +9,8 @@ export const PROBE_ROOT_ATTR = 'data-layout-probe-root';
 const TAG = '__LAYOUT_PROBE__';
 const CELL = 80;
 const SVG_SHAPES = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'image']);
+const SVG_ONLY = new Set([...SVG_SHAPES, 'g', 'text', 'tspan', 'defs', 'stop', 'clippath', 'lineargradient',
+  'radialgradient', 'mask', 'pattern', 'filter', 'use', 'symbol', 'marker', 'foreignobject']);
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -95,11 +97,22 @@ const measure = (root: Element, width: number, height: number) => {
 
   // 2. 图形内容占用网格（带底色/边框/背景图的盒子、SVG 图形、图片）
   let shapes = 0;
+  const svgBounds = { total: 0, outside: 0, cropped: 0 };
+  let maxTransformRatio = 0;
+  // HTML elements with SVG tag names can have a bounding box but paint no shapes.
+  const invalidSvgTags: Record<string, number> = {};
   root.querySelectorAll('*').forEach((el) => {
     const tag = el.tagName.toLowerCase();
+    if (SVG_ONLY.has(tag) && el.namespaceURI !== 'http://www.w3.org/2000/svg') {
+      invalidSvgTags[tag] = (invalidSvgTags[tag] ?? 0) + 1;
+    }
     let isContent = SVG_SHAPES.has(tag) || tag === 'img' || tag === 'canvas' || tag === 'video';
     if (!isContent && el instanceof HTMLElement) {
       const cs = getComputedStyle(el);
+      if (cs.transform !== 'none' && effOpacity(el) >= 0.3) {
+        const b = el.getBoundingClientRect();
+        maxTransformRatio = Math.max(maxTransformRatio, b.width / width, b.height / height);
+      }
       isContent =
         alphaOf(cs.backgroundColor) > 0.05 ||
         cs.backgroundImage !== 'none' ||
@@ -108,13 +121,25 @@ const measure = (root: Element, width: number, height: number) => {
     if (!isContent || effOpacity(el) < 0.3) return;
     const r = el.getBoundingClientRect();
     const vis = intersect({ x: r.left, y: r.top, w: r.width, h: r.height }, clipOf(el.parentElement || el));
+    // Separate persistent off-canvas artwork from deliberate large background layers.
+    if (el instanceof SVGElement && SVG_SHAPES.has(tag) && r.width >= 1 && r.height >= 1 &&
+        r.width * r.height < width * height * 0.7 && !el.closest('defs,clipPath,mask,marker,pattern,symbol')) {
+      svgBounds.total += 1;
+      if (vis.w * vis.h === 0) svgBounds.outside += 1;
+      else if (Math.min(r.width, r.height) >= 0.15 * Math.min(width, height) &&
+          r.width * r.height > width * height * 0.02 && r.width * r.height < width * height * 0.35 &&
+          vis.w * vis.h < r.width * r.height * 0.6) {
+        svgBounds.cropped += 1;
+      }
+    }
     // 铺满大半画布的是遮罩/光晕层，不算主体内容
     if (vis.w * vis.h > width * height * 0.7) return;
     shapes += 1;
     mark(vis);
   });
 
-  return { width, height, cell: CELL, texts, shapes, grid: grid.map((row) => row.join('')) };
+  return { width, height, cell: CELL, texts, shapes, grid: grid.map((row) => row.join('')), invalidSvgTags,
+    svgBounds, maxTransformRatio: Math.round(maxTransformRatio * 10) / 10 };
 };
 
 export const LayoutProbe: React.FC = () => {

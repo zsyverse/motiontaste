@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; media-src 'self' file:; img-src 'self' file:; base-uri 'none'">
+<title>MotionTaste · 单轮 LoRA 对照</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/trials.css">
+<script defer src="assets/trials-data.js"></script>
+<script defer src="assets/trials.js"></script>
+</head>
+<body>
+<header class="top shell">
+<a class="brand" href="#"><span class="mark"></span>MotionTaste</a>
+<nav><a href="#clips">看成片</a><a href="#outcomes">逐题结果</a><a href="#loss">验证损失</a><a href="../sft_deepseek_20261220/index.html">训练数据 ↗</a></nav>
+</header>
+<main class="shell">
+<section class="opening">
+<div><div class="kicker"><span class="dot"></span> Qwen3.5-9B　/　BF16 LoRA　/　<em id="stage"></em></div>
+<h1>单轮训练，能拍好视频吗<span class="accent">？</span></h1></div>
+<p id="finding"></p>
+</section>
+<section id="clips" class="panel studio">
+<div class="bar"><div class="picker" id="groups"></div><div id="policies" class="picker"></div></div>
+<div class="picker topics" id="topics"></div>
+<div class="screens">
+<figure><div class="bar"><h3 id="leftLabel">学生</h3><small id="leftScore"></small></div>
+<div id="student"></div><figcaption id="studentNote" aria-live="polite"></figcaption></figure>
+<figure><div class="bar"><h3>DeepSeek 参考成片</h3><small id="referenceLabel"></small></div>
+<div id="teacher"></div><figcaption id="referenceNote"></figcaption></figure>
+</div>
+<div class="bar playback"><div class="buttons"><button id="play">同时播放</button><button id="rewind">回到开头</button><button id="stop">暂停</button></div><div id="sources" class="buttons"></div></div>
+<p id="play-status" aria-live="polite"></p>
+<details><summary id="question"></summary><p class="original" lang="en" id="brief"></p></details>
+</section>
+<section id="outcomes" class="block">
+<div class="heading"><div><div class="kicker">01 / RENDER TEST</div><h2>十道题，分别看哪里失败</h2></div><p>点击格子，回到对应的视频或失败原因。每个版本只有一次写入机会。通过要求实际渲染、质量检查和整段解码全部成功。技术通过仍可能有错位、漏画和动效偏差。</p></div>
+<div class="panel">
+<h3>从需求开始 · 4 道</h3>
+<p class="muted">混合组先写计划，再生成场景。代码组复用同一份混合组计划。直接组在一次回答中写齐计划和代码。每次回答上限 12,288 token，两次回答的总预算更高。</p>
+<div class="scroll" id="brief-results"></div>
+<h3>给定教师计划 · 6 道</h3>
+<p class="muted">学生接收同一份计划，回答上限 8,192 token。教师列重放留出的参考代码，确认工具链可以通过。两套题不同，不宜合并通过率。</p>
+<div class="scroll" id="given-results"></div>
+<p class="muted" id="parity"></p>
+</div></section>
+<section id="loss" class="block">
+<div class="heading"><div><div class="kicker">02 / HELD-OUT LOSS</div><h2>给出正确历史后，谁更接近教师</h2></div><p>固定 36 个留出视频的 52 道单轮题，含 35 道规划、17 道代码题。按 199,230 个监督 token 加权，平均负对数似然越低越好。题目不含「直接写齐」任务。</p></div>
+<div class="panel">
+<div class="scroll"><table><thead><tr><th>模型</th><th>规划题</th><th>场景题</th><th>推理部分</th><th>推理之后</th><th>总体</th></tr></thead><tbody id="scores"></tbody></table></div>
+<div class="bar subtitle"><h3>单轮组的总体损失差</h3><div id="reference" class="picker"></div></div>
+<div id="differences"></div>
+<p id="inference" class="muted"></p>
+<p class="muted">按视频需求对齐后有放回抽样 5,000 次，同一视频的多道题始终一起抽取。横线为 95% 区间，负值表示单轮组损失较低。区间跨过零时，暂时分不出高低。</p>
+</div>
+</section>
+<section id="training" class="block">
+<div class="heading"><div><div class="kicker">03 / PROTOCOL</div><h2>三个独立的 LoRA</h2></div><p>每组从同一基座重新开始，使用前 500 个视频中符合各自条件的回答。数据规模和 token 数不同。这次比较能帮助选训练方向，不能单独归因于数据格式。</p></div>
+<div class="panel">
+<div class="scroll"><table><thead><tr><th>训练内容</th><th>视频需求</th><th>单轮样本</th><th>监督 token</th><th>其中推理</th><th>更新步数</th><th>用时</th></tr></thead><tbody id="training-rows"></tbody></table></div>
+<p class="muted">1 个 epoch · 每次更新 2 个样本，尾批可为 1 个 · rank 16 · α 32 · 峰值学习率 4×10⁻⁵ · seed 1217 · GPU 4。保留教师推理与完整写入动作。旧 Agent 对照来自前 500 条完整轨迹的独立试训。</p>
+<p class="muted">生成使用贪心解码和 1.03 重复惩罚。没有追加修复回合，也没有把自动渲染计为模型主动提交。新增的大规模训练包没有用于这次试训。</p>
+</div>
+</section>
+<footer><div class="buttons"><a href="protocol.json">试验配置</a><a id="raw" href="comparison.json">逐题统计</a><a href="../view1k_20261220/index.html">旧 Agent 试训</a></div><small>MotionTaste　/　本地实验记录</small></footer>
+</main>
+</body></html>

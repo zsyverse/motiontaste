@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从一条需求到八条样本 · Motion 200</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:76px}body{margin:0;color:#252820;background:#faf8f2;font:16px/1.85 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--red:#9f3826;--line:#dbd9ce}main,nav{max-width:1120px;margin:auto;padding:0 30px}header{background:#faf8f2f7;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}nav,.bar{display:flex;align-items:center;gap:22px}nav{height:60px;white-space:nowrap;overflow:auto;font-size:14px}nav b{margin-right:auto;letter-spacing:2px}a{color:var(--red);text-underline-offset:4px}nav a{text-decoration:none;color:inherit}nav a:hover,nav a.on{color:var(--red);text-decoration:underline}section{padding:60px 0;border-bottom:1px solid var(--line)}.hero,.grid,.two{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}.grid{grid-template-columns:repeat(3,1fr);gap:16px;align-items:stretch}.two{grid-template-columns:1fr 1fr;gap:20px;align-items:start}h1,h2{font-family:"Songti SC","STSong",serif;line-height:1.28;margin:12px 0 22px}h1{font-size:clamp(38px,4.3vw,66px)}h2{font-size:clamp(28px,3.3vw,42px)}h3{margin:26px 0 8px;line-height:1.5}p{margin:10px 0 18px}em{color:var(--red);font-style:normal}small,.tag,code,.num{font-family:ui-monospace,Menlo,monospace}.tag{color:var(--red);font-size:13px;font-weight:bold;letter-spacing:1.5px}.lead{font-size:18px;max-width:850px}.num{font-size:36px;line-height:1.3;color:var(--red)}video{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:#540e14}small{display:block;color:#696a60;font-size:13px;margin:8px 0}.panel,details,.note{background:#fffefa;border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}.panel h3{margin:0 0 6px}.panel p:last-child{margin-bottom:0}.note{background:#eeeadd;border:0;border-left:4px solid #ab492e;margin:20px 0}details{padding:12px 18px;margin:10px 0}summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}pre{background:#202620;color:#e5ebdb;padding:18px;border-radius:8px;font:13px/1.65 Menlo,monospace;max-height:430px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;tab-size:2}code{font-size:.88em;color:#94351f;overflow-wrap:anywhere}.bar{flex-wrap:wrap;gap:8px;margin:14px 0}button,.cta{border:1px solid #cbc8ba;background:transparent;padding:10px 15px;color:inherit;border-radius:7px;font:inherit;line-height:1.4;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}button:hover{border-color:var(--red)}button.active,.cta{background:#8a3021;border-color:#8a3021;color:white}.cta{padding:13px 22px;margin-top:10px}.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.shots img{display:block;width:100%;border-radius:7px}.shots button{padding:0;border:none}.flow{display:flex;gap:8px;margin:25px 0;align-items:center;flex-wrap:wrap}.flow b{background:#e8eade;color:#344935;padding:9px 16px;border-radius:6px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;margin:12px 0}td,th{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#56594f;background:#f1eee5;white-space:nowrap}td:first-child{white-space:nowrap;font-weight:600}dialog{width:min(720px,94%);border:0;padding:12px;border-radius:10px}dialog::backdrop{background:#171914cc}dialog img{width:100%;max-height:76vh;object-fit:contain}footer{padding:30px 0 65px}#round,#record{background:#f0ede4;border-radius:14px;padding:22px;min-width:0}.meter{background:#e2ddcf;height:10px;border-radius:9px;margin:8px 0 18px}.meter div{height:100%;background:#a24730;border-radius:9px}#tabs button{flex:1;white-space:nowrap}.hero>* , .two>*{min-width:0} @media(max-width:760px){main,nav{padding:0 18px}nav{gap:14px}.hero,.grid,.two{grid-template-columns:1fr;gap:14px}section{padding:38px 0}.shots{grid-template-columns:repeat(2,1fr)}#round,#record{padding:13px}td,th{padding:9px 6px}td:first-child{white-space:normal}body{font-size:15px}.hero video{max-width:420px;margin:auto}}
+</style>
+<header><nav><b>MOTION / 200</b><a href="#task">任务</a><a href="#harness">Harness</a><a href="#trace">五轮回放</a><a href="#pack">样本拆解</a><a href="#quality">筛选</a><a href="#src">源码</a></nav></header>
+<main><section class="hero"><div><div class="tag">DEEPSEEK FLASH　/　数据生成实录</div><h1>一条视频需求<br>怎样变成<em>八条样本</em></h1><p class="lead">从茶饮店的一段 12 秒动画出发，看 DeepSeek 如何写代码、根据检查结果修改作品，再看同一个项目如何教 Qwen3.5-9B 做决策和写文件。</p>
+<div class="flow"><b>1 个项目</b> → <b>5 条 Agent</b> ＋ <b>3 条 Pipeline</b></div>
+<a class="cta" href="#trace">逐轮查看真实记录 ↓</a></div><div><video id="movie" controls playsinline loop preload="metadata"></video><small>好事将近　/　1080 × 1080　·　30 FPS　·　360 帧</small></div></section>
+<section id="task"><div class="tag">01　/　INPUT</div><h2>先有任务，再让教师模型解题</h2>
+<p class="lead">这轮实验从已有的 sft_8k 训练池抽题。DeepSeek 接到的是已经写好的需求，它负责产出视频规划、动画代码和解决问题的操作记录。</p>
+<div class="grid"><div class="panel"><div class="num">200</div><b>道独立任务</b><p>用种子 20261217 打乱题池，保留标记为 open、时长不超过 30 秒、素材齐全的题，按完整提示词去重。</p></div><div class="panel"><div class="num">180 + 20</div><b>文生视频与图生视频</b><p>每十题安排一道图生视频。按题材总数、模式内题材数、风格出现次数依次优先补足较少的类别，覆盖 11 类题材。</p></div><div class="panel"><div class="num">169 / 31</div><b>英文与中文</b><p>这是抽样后的语言分布。图生视频还会把图片放进工程并作为输入素材。下面选的中文案例没有初始图片。</p></div></div>
+<h3>原始需求　·　pp-v155-C508</h3><div class="note" id="brief"></div>
+<p>读入 JSONL 时，每一行代表一道题。<code>task_id</code> 决定工作目录，<code>canvas</code> 给出宽高、帧率和总帧数。本例用 360 ÷ 30 得到 12 秒。执行器提取需求、画布和素材，另建精简的 <code>task.json</code>。原始的分类、许可标签和评分配置不会整行发给教师。</p>
+<div id="taskfiles"></div></section>
+<section id="harness"><div class="tag">02　/　HARNESS</div><h2>谁在写代码，谁在判断对错？</h2>
+<p class="lead">Harness 是模型周围的执行程序。它保存工程、组织每次请求、执行受限工具，再把检查结果交还模型。DeepSeek 决定下一步做什么，Remotion 根据 React 和 TypeScript 代码渲染视频。</p>
+<div class="flow"><b>组装上下文</b> → <b>模型调用工具</b> → <b>更新文件</b> → <b>编译与抽帧</b> → <b>反馈给下一轮 ↺</b></div>
+<h3>三种工具，三类可写文件</h3>
+<div class="grid"><div class="panel"><h3><code>write</code>　整份写入</h3>传入 items 数组，每项含 path、content。一次调用可写多份完整文件，已有文件会被覆盖。</div><div class="panel"><h3><code>edit</code>　精确替换</h3>每项含 path、old、new。按顺序在内存里替换，old 必须恰好匹配一次。匹配失败则该批不落盘，返回当前源码片段。</div><div class="panel"><h3><code>finish</code>　提交复验</h3>传入 summary，必须独占一轮。程序重建工程并验证。失败会返回原因，若还有步数，模型可以继续修。</div></div>
+<p>模型只能写下表前三类文件。三工具版没有 shell、读文件或搜索接口。提示词建议先交规划，再批量写代码。程序允许合并写入，所以样例在第一轮就写了三份文件。</p>
+<div class="scroll"><table><tr><th>文件</th><th>负责方</th><th>作用</th></tr>
+<tr><td>video_plan.json</td><td>DeepSeek</td><td>统一画布、配色、字体、镜头、必要文字与动作节奏。</td></tr>
+<tr><td>src/Shared.tsx</td><td>DeepSeek</td><td>公共组件、动画函数与视觉元素，供不同段落使用。</td></tr>
+<tr><td>src/Segment_N.tsx</td><td>DeepSeek</td><td>每段导出 SegmentScene，按段内帧号绘制背景和全部镜头。</td></tr>
+<tr><td>video_plan.normalized.json</td><td>编译器</td><td>将时间和镜头标识整理为程序可用的形式，供抽帧与代码生成使用。</td></tr>
+<tr><td>theme.ts · Root.tsx</td><td>编译器</td><td>生成主题常量和各段的播放安排，避免模型手写工程接线。</td></tr></table></div>
+<h3>一个分段可以包含多个镜头</h3><p>本例的 <code>segments[0]</code> 对应一份 Segment_1.tsx。里面三个 shots 依次占用 4.0、3.8、4.2 秒。点击时间段可回到成片查看对应位置。</p>
+<div id="timeline" class="bar"></div><div id="plans"></div>
+<h3>每次写入之后，程序跑哪些检查？</h3>
+<p><b>① 编译规划。</b> 规划无法解析时直接返回错误。规划有效但缺少代码时，返回待写文件列表和主题源码节选。此时还不能渲染。</p>
+<p><b>② 验证代码。</b> 检查交付格式，再运行 TypeScript 检查，捕获未定义变量、导入和参数错误。文件保存成功只说明写入完成，仍可能编译失败。</p>
+<p><b>③ 抽帧审核。</b> 在每个镜头约 40% 和 90% 的位置取稳定帧，补充转场帧和其他检查帧。渲染器还导出布局信息，检查必要文字的清晰度、字号、可读时长，以及重叠、裁切和空画面。程序检查的帧数通常多于送回模型的帧数。</p>
+<p><b>④ 干净目录复验。</b> finish 时只复制基础工程、原素材和交付文件，重新编译并审核。REJECT 阻止交付，REVIEW 允许带提示渲染，ACCEPT 可渲染。完整 MP4 成功生成后才算提交成功。训练集后续还会排除 REVIEW。</p>
+<h3>每轮模型能看到多少历史？</h3>
+<div class="two"><div class="panel"><h3>持久化工程，有限的对话窗口</h3>磁盘上的文件持续保留。每轮发送系统规则、任务和工作区摘要，摘要记录剩余步数、规划要点、最近修改、检查结果和缺失文件。优先保留最近 4 轮完整交互，工具预览最多保留 4 张。超长时逐轮去掉旧历史，必要时补上规划和源码片段。</div>
+<div class="panel"><h3>预算按 Qwen 模板估算</h3>教师为 deepseek-flash，思考强度 low，温度 0.4。最多 15 步。输入和回复合计预算为 49,152，另留 512 余量。通常先为回复预留 16,384。请求上限取剩余空间与配置值 65,536 的较小者。DeepSeek 实际计数与本地估算可能不同。</div></div>
+<p>运行器把工具定义与 messages 一起发到 Chat Completions 接口，图片以数据 URL 随请求发送。没有工具调用、参数 JSON 损坏、输出被截断等会触发重问。连续三次格式错误会停止。一次有效回复可含多次操作，所以模型请求次数、执行轮数和工具次数可能不同。</p>
+<div id="settings"></div></section>
+<section id="trace"><div class="tag">03　/　TRACE REPLAY</div><h2>回放一次真实的生成过程</h2>
+<p class="lead">选一轮，先看动作，再看执行器返回的结果。下方小图来自当时保存的快照，可以点击放大。它们会进入下一轮的候选上下文。</p>
+<div id="tabs" class="bar"></div><div id="round"></div>
+<div class="note"><b>仔细看第二轮。</b> 模型把文字显现系数从 1.3 提到 2.2，淡出区间从第 258–272 帧后移到 264–276 帧。文字变清楚了，但持续时间仍然不够。第三轮同时重写了规划和动画代码。审核依据也随规划发生变化，因此检查通过后仍值得回看原始需求。</div>
+<h3>哪些记录能复原这个过程？</h3>
+<div class="scroll"><table><tr><th>记录</th><th>一条记录代表什么</th></tr>
+<tr><td>trace/calls.jsonl</td><td>记录到的模型调用，含原始回复、用量和格式错误。被拒绝的无效回复也可能在这里。</td></tr>
+<tr><td>trace/decisions/0002.json</td><td>第二轮动作执行前的 messages、该轮目标 target、保留轮数及预算估计。训练输入从这里取，防止提前看到该步结果。</td></tr>
+<tr><td>trace/turns.json</td><td>按轮保存执行过的 ops，包括工具名、参数、返回结果和快照引用。</td></tr>
+<tr><td>trace/snaps/</td><td>保存当时的图像，避免下一次审核重写 out/audit 后丢失旧画面。</td></tr>
+<tr><td>run_summary.json</td><td>整个任务的停止原因、验收状态、模型调用次数及用量。</td></tr></table></div>
+<div id="reports"></div></section>
+<section id="pack"><div class="tag">04　/　SUPERVISED FINE-TUNING</div><h2>一个项目，两种监督信号</h2>
+<div class="two"><div class="panel"><h3>Agent　·　下一步做什么？</h3><p>按执行次序取出动作前的消息和本轮工具调用。省去长思考，去除明确返回 error: 的失败轮次。写入成功但审核未通过的初稿仍可能保留，因为下一步要学习怎样修正它。</p><b>本例</b>　write → edit → write → edit → finish</div>
+<div class="panel"><h3>Pipeline　·　最终文件怎么写？</h3><p>从最终工程重新构造输入。需求与素材生成规划，规划与主题生成 Shared，规划、主题、Shared 和上一段源码生成当前段。首段没有上一段。没有单独的修复阶段样本。</p><b>本例</b>　plan ＋ shared ＋ segment</div></div>
+<h3>真实 JSONL 样本查看器</h3><p>每行对应一次预测。下方 8 条来自第二版训练文件。先选 Agent 第 2 条，看输入末尾如何包含上一轮的 REJECT，再切到答案查看 edit 数组。切换到 Pipeline 第 3 条，可以看到最终完整的 TSX。</p>
+<div class="bar" id="rowtabs"></div><div id="record"></div>
+<h3>如何读懂这些字段？</h3>
+<table><tr><th>字段</th><th>含义</th></tr>
+<tr><td>task · index</td><td>题号和该题在这一模式下从 0 开始的候选序号。过滤后不一定等于原始轮号减一。</td></tr>
+<tr><td>kind</td><td>目标类型。Agent 可能含 write+edit 等组合，Pipeline 分 plan、shared、segment。</td></tr>
+<tr><td>prompt</td><td>已经套好 Qwen 对话模板的输入字符串。Agent 含工具定义、任务、状态和保留的对话。图片位置由 image_pad 占位符标记。</td></tr>
+<tr><td>answer</td><td>本次要预测的字符串，含结束标记。Agent 的函数调用按 Qwen 模板序列化，Pipeline 直接输出规划 JSON 或源码。</td></tr>
+<tr><td>images</td><td>按占位符顺序排列的图片文件名，位于 pack/images。保存为最长边不超过 576 像素的 JPEG。即使初始任务是纯文字，后续动作也可能带截图。</td></tr>
+<tr><td>n</td><td>整条样本的文本 token 数加每张图 324 的估算值。实际长度取决于视觉处理器展开结果。</td></tr>
+<tr><td>files</td><td>这条目标完整写入的文件。edit 只替换片段，因此这里可以是空数组。</td></tr>
+<tr><td>legacy · isolated</td><td>前者表示第一版也保留了这条。后者表示从混合成败的一轮中单独恢复了成功写入，训练集中仅有一条。</td></tr></table>
+<h3>模型训练时，哪部分计算损失？</h3><div class="flow"><b>prompt ＋ 按序读取的图片</b> ＋ <b style="background:#8a3021;color:white">answer · 只监督这部分</b></div>
+<p>处理器先展开输入和图片，分词器单独编码答案，再拼接两段。模型可以利用前文和截图预测答案。系统规则、用户问题、工具结果和历史回答都只提供上下文。训练时无需再次套聊天模板，也不要求学生复述教师的长思考。MP4 是验收和回看的产物，样本里使用的是静帧与文本。</p></section>
+<section id="quality"><div class="tag">05　/　FILTERING</div><h2>从 200 个工程到 197 道入选题</h2>
+<p>最终工作区中，199 题获 ACCEPT，199 题视频规格正确。两项各有一道不同的例外，所以交集为 198。这个数字包含重试后的结果。早期失败目录另行归档，不能据此计算一次成功率。</p>
+<div class="grid"><div class="panel"><b>pp-v148-B026</b><p>杨辉三角图例字号只有 17px，低于检查要求的 26px。虽能渲染，评级为 REVIEW。</p></div><div class="panel"><b>pp-v40-0125v</b><p>通过程序审核，但要求 120 帧，实际 129 帧。独立的视频规格检查将其排除。</p></div><div class="panel"><b>pp-v154-M636</b><p>旧版长度限制下，两种模式无法同时各保留至少一条样本。第二版为保持对照，沿用原划分。</p></div></div>
+<p>以题号为单位，固定随机种子 1217，得到 177 道训练题和 20 道验证题。同一工程的不同轮次都在同一侧，两种模式使用相同题号。200 个工程中有 63 个带无效调用标记，整条轨迹严格筛选只剩 137 条。Motion200 改用逐步筛选，保留符合条件的动作。</p>
+<h3>长度限制会改变学生看到的示范</h3>
+<div id="versions" class="bar"></div><div class="panel" id="coverage"></div>
+<p>第一版打包时尽量按整轮删除较早历史，保留任务、最近交互与完整目标。若仍超长，整条不参与训练。第二版复用已精简的历史，恢复超长候选，并从 pp-v18-0068 的混合失败轮次提取一条独立成功的 write。它没有把全部历史重新放回。</p>
+<div class="note"><b>用本例验证差异。</b> 第一版能留下长度为 13,309 的首次写入和 6,673 的提交，中间三次修正都超过 13,312。第二版保留完整五轮。即便首轮已经覆盖全部文件，学生也可能看不到如何修复初稿。</div>
+<p>“文件齐全”只要求目标合起来覆盖规划、Shared 和所有必要分段。它既不保证每个动作正确，也无法衡量审美或新题成片率。两种模式源自同一批任务，不能把训练行数相加当成独立视频数。</p></section>
+<section id="src"><div class="tag">06　/　SOURCE MAP</div><h2>沿着代码读一遍</h2><p>下列相对链接指向本机工程。页面内的成片、截图与样本已嵌入，单独复制 HTML 仍可浏览讲解。源码链接需要保留原目录结构。</p>
+<div id="links"></div></section><footer><small>Motion200　/　2026.12　·　实验记录与第二版训练数据　·　仅供本地研究，素材与提示词的对外分发许可尚未核实。</small></footer></main>
+<dialog id="zoom"><img alt="当轮审核截图"><button onclick="this.parentNode.close()">关闭</button></dialog>
+<script>
+const D=DATA_HERE;
+const $=id=>document.getElementById(id), json=x=>typeof x==='string'?x:JSON.stringify(x,null,2);
+function add(p,tag,t){let a=document.createElement(tag);a.textContent=t??'';p.append(a);return a}
+function detail(p,label,data){let e=add(p,'details');add(e,'summary',label);add(e,'pre',json(data))}
+function tabs(id,labels,fn,idx=0){const p=$(id);labels.forEach((s,i)=>{let b=add(p,'button',s);b.onclick=()=>{for(let c of p.children)c.classList.toggle('active',c===b);fn(i)}});p.children[idx].click()}
+$('movie').src=D.video;$('movie').poster=D.poster;$('brief').textContent=D.task.prompt;$('brief').style.whiteSpace='pre-line';
+detail($('taskfiles'),'原始 JSONL 的一行 · 展开排版',D.task);detail($('taskfiles'),'转换后的 task.json',D.local);
+[0,4,7.8].forEach((s,i)=>{let b=add($('timeline'),'button',['0–4 s　花瓣绽放','4–7.8 s　浮现文字','7.8–12 s　定格后收拢'][i]);b.onclick=()=>{let v=$('movie');v.currentTime=s;v.scrollIntoView({block:'center'});v.play().catch(()=>{})}});
+for(let [title,x] of [['教师交付的 video_plan.json',D.plan],['编译后的 video_plan.normalized.json',D.normalized],['自动生成的 src/theme.ts',D.theme]])detail($('plans'),title,x)
+detail($('settings'),'查看真实系统提示词和首轮用户消息',D.steps[0].d.messages);detail($('settings'),'查看本次运行参数',D.summary.settings);
+detail($('reports'),'最终自动检查 · quality_gate.json',D.gate);detail($('reports'),'运行汇总 · run_summary.json',D.summary);
+tabs('tabs',['01　write','02　edit','03　write','04　edit','05　finish'],i=>{
+ let p=$('round'),{d,op,images}=D.steps[i];p.replaceChildren();
+ add(p,'div','STEP 0'+(i+1)+'　/　保留 '+d.kept_steps+' 轮历史　·　输入估计 '+d.qwen_prompt_estimate+'　·　回复上限 '+d.reply_limit).className='tag';
+ add(p,'h3',['一次写完三份文件，文字却不够清晰','批量替换 14 处，清晰时长仅约 0.4 秒','重写规划与分段，第一次通过','通过后继续微调中心圆点','提交并在干净目录重新渲染'][i]);
+ add(p,'p',['审核测得“好事将近”最高不透明度仅 0.74。首轮代码能运行，必要文字检查未通过。','这一版要求清楚显示至少 1.2 秒。程序给出 REVIEW，模型继续修正。','审核只留下画面较稀疏的提示。最终规划第三镜为 4.2 秒，要求标题至少可读 1.3 秒。','这轮只修改分段代码。审核仍通过，末尾采样帧的内容覆盖率从 9% 变成 10%。','finish 单独调用。成功时工具返回空对象，最终结果记录在运行汇总中。'][i]);
+ if(images.length){let q=add(p,'div');q.className='shots';images.forEach((url,j)=>{let b=add(q,'button'),im=add(b,'img');im.src=url;im.alt=op.images[j].path;add(b,'small',im.alt.split('/').pop());b.onclick=()=>{$('zoom').querySelector('img').src=url;$('zoom').showModal()}})}
+ add(p,'pre',op.result||'finished · '+D.summary.final_verdict+' · rendered = '+D.summary.rendered);
+ detail(p,'动作前的输入 messages · 已移除长思考字段',d.messages);detail(p,'本轮工具名和完整参数', {tool:op.tool,args:op.args});
+ let b=add(p,'button','查看这一步打包后的样本 ↓');b.onclick=()=>{$('rowtabs').children[i].click();$('rowtabs').scrollIntoView()}
+});
+tabs('rowtabs',D.rows.map((r,i)=>(i<5?'Agent ':'Pipeline ')+(r.index+1)+' · '+r.kind),i=>{
+ let p=$('record'),r=D.rows[i];p.replaceChildren();add(p,'div',r.task+'　/　估计长度 '+r.n.toLocaleString()+'　/　'+r.images.length+' 张图　/　'+(r.legacy?'两版均有':'第二版恢复')).className='tag';
+ let bar=add(p,'div');bar.className='bar';bar.id='parts';let pre=add(p,'pre');let {prompt,answer,...meta}=r;
+ tabs('parts',['字段摘要','输入 prompt','目标 answer','整行 JSONL'],j=>{pre.textContent=[json(meta),prompt,answer,JSON.stringify(r)][j];pre.scrollTop=0},2)
+ let b=add(p,'button','跳到当前内容末尾');b.onclick=()=>pre.scrollTop=pre.scrollHeight;
+ let dl=add(p,'a','　下载这一行 JSONL');dl.href=URL.createObjectURL(new Blob([JSON.stringify(r)+'\n'],{type:'application/x-ndjson'}));dl.download=r.task+'-'+(i<5?'agent':'pipeline')+'-'+r.index+'.jsonl';
+},1)
+tabs('versions',['第一版 · 13,312','第二版 · 32,768'],i=>{
+ let p=$('coverage');p.replaceChildren();[['Agent',831,1094,84,112,58],['Pipeline',491,553,60,63,129]].forEach(([m,a,b,c,d,e])=>{let n=i?177:e;add(p,'b',m+'　·　训练 '+(i?b:a)+' 行，验证 '+(i?d:c)+' 行');add(p,'small','完整写入覆盖 '+n+' / 177 题　'+(100*n/177).toFixed(1)+'%');let meter=add(p,'div');meter.className='meter';add(meter,'div').style.width=(100*n/177)+'%'})
+},1)
+for(let [file,txt] of [['../../work/pilot200/sample.py','抽样与配额'],['continuous.py','后 180 题的调度与并发控制'],['../harness/three.py','三工具定义、提示词和自动反馈'],['../harness/run.py','run_one 循环、接口重试和轨迹落盘'],['../harness/context.py','memory 与 select 的历史压缩策略'],['../harness/tools.py','工作区白名单与 verify 复验'],['../pipeline/contract.py','编译、抽帧审核和分阶段输入'],['pack.py','将同一工程转换为两套候选样本'],['split.py','按题号划分训练集与验证集'],['retrain_v2/repack.py','恢复长样本，检查每题文件覆盖'],['retrain_v2/data/stats.json','两种模式的行数与校验值'],['retrain_v2/train.py','encode 中的输入与答案拼接'],['gallery.html','浏览全部视频']]){let p=add($('links'),'div');add(p,'a',file).href=file;add(p,'span','　'+txt)}
+function mark(){let a=[...document.querySelectorAll('nav a')],s=a.filter(x=>document.querySelector(x.hash).getBoundingClientRect().top<115).pop();a.forEach(x=>x.classList.toggle('on',x===s))}window.addEventListener('scroll',mark);mark()
+</script></html>
