@@ -73,3 +73,25 @@ tensorboard/
 
 # 论文源文件未投稿，不进本仓库
 08_Paper_Writing/motiontaste_acl/
+
+# Server-only full training runs, local credentials and derived samples
+.env
+.env.*
+!.env.example
+.cache/
+node_modules/
+*.pem
+*.key
+*.enc
+*.zip
+*.tar.gz
+**/checkpoint-*/
+**/global_step_*/
+05_Code/workspace/reports/
+05_Code/workspace/video_pipeline/**/rollouts/
+05_Code/workspace/video_pipeline/**/*.jsonl
+05_Code/workspace/video_pipeline/**/images/
+05_Code/workspace/video_pipeline/**/trace/
+05_Code/workspace/video_pipeline/**/model/
+05_Code/workspace/video_pipeline/**/runs/
+05_Code/workspace/video_pipeline/**/*.mp4

@@ -2,9 +2,15 @@
 
 [返回项目首页](../README.md) · [架构与文件契约](../ARCHITECTURE.md) · [数据复核](motion200/posttraining/README.md) · [历史实验](motion200/README.md)
 
+## 当前训练入口
+
+[四阶段全量训练](../../../TRAINING.md) · [服务器逐条命令](../../../06_Experiments/SERVER_TASKS.md) · [训练脚本](../../README.md) · [GRPO](motion1000/rl/README.md)
+
+在本目录运行 `python -m motion1000.training.sft --help` 查看前三阶段共用的参数。正式训练读取服务器上的冻结数据。下方旧批次的实验、论文与报告文件可能只在原工作区存在。
+
 ## 离线入口
 
-以下命令从仓库根目录执行。`python3 -B video_pipeline --help` 可查看当前列表。若已在本目录，等价写法是 `python3 -B . doctor` 等。
+以下命令从 `05_Code/workspace/` 执行。`python3 -B video_pipeline --help` 可查看当前列表。若已在本目录，等价写法是 `python3 -B . doctor` 等。
 
 | 命令后缀 | 作用 | 何时使用 |
 |---|---|---|

@@ -1,11 +1,11 @@
-# ms-swift LoRA SFT 配置：Qwen3.5-9B 多模态多轮工具调用（MotionTaste）
-# 用法：NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_lora.yaml
+# 历史实验配置，保留用于复查。现行四阶段训练脚本不读取本文件。
+# 当前全参数训练见仓库根目录 TRAINING.md 和 06_Experiments/SERVER_TASKS.md。
 
 model: Qwen/Qwen3.5-9B
 train_type: lora
 torch_dtype: bfloat16
 
-# 数据集（由 workspace/sft_data_20261212/prepare_sft.py 生成，步骤见仓库根目录 TRAINING.md）
+# 数据集（由 workspace/sft_data_20261212/prepare_sft.py 生成）
 dataset:
   - data/sft/train.jsonl
 val_dataset:

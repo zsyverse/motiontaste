@@ -1,4 +1,8 @@
-# Motion1000 扩量试跑
+# Motion1000
+
+[当前四阶段训练](../../../../TRAINING.md) · [服务器手册](../../../../06_Experiments/SERVER_TASKS.md) · [全量 SFT 与纠错](training/) · [GRPO](rl/README.md)
+
+## 历史扩量试跑
 
 **本页记录旧三工具试跑，已暂停。** 新的四工具任务单独存放在 [view1k](view1k/README.md)。两批任务和服务器工作区彼此隔离。以下文件不进入两次历史 LoRA 训练或论文主要结果。
 

@@ -1,7 +1,7 @@
 [project]
 name = "motiontaste"
 version = "0.1.0"
-description = "Research codebase for MotionTaste (ms-swift SFT + verl Agentic GRPO)"
+description = "MotionTaste full-parameter Qwen3.5 training and four-tool GRPO"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -11,14 +11,33 @@ dependencies = [
 [project.optional-dependencies]
 # GPU 集群安装用：按阶段选择，避免 SFT 与 RL 推理引擎依赖冲突
 sft = [
-    "ms-swift>=3.3",
-    "deepspeed>=0.16",
-    "peft>=0.14",
+    "torch==2.14.0",
+    "torchvision==0.29.0",
+    "transformers==5.22.2",
+    "tokenizers==0.23.3",
+    "accelerate==1.15.0",
+    "deepspeed==0.20.3",
+    "flash-linear-attention==0.4.2",
+    "numpy==2.3.5",
+    "Pillow==13.0.0",
+    "pyarrow==27.0.0",
+    "Jinja2==3.1.6",
+    "requests==2.34.2",
 ]
 rl = [
-    "verl>=0.3",
-    "vllm>=0.8",
-    "ray>=2.40",
+    # Install verl from the exact commit in 06_Experiments/SERVER_TASKS.md.
+    "vllm==0.34.0",
+    "ray[default]==2.61.0",
+    "tensordict==0.14.3",
+    "transferqueue==0.1.12",
+    "liger-kernel==0.8.6",
+    "transformers==5.22.2",
+    "tokenizers==0.23.3",
+    "pyarrow==27.0.0",
+    "Pillow==13.0.0",
+    "flash-linear-attention==0.4.2",
+    "Jinja2==3.1.6",
+    "requests==2.34.2",
 ]
 
 [dependency-groups]

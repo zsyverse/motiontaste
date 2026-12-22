@@ -1,6 +1,6 @@
-"""MotionTaste hybrid reward computation and verl reward entrypoint.
+"""Historical scoring baseline. Active GRPO uses motion1000/rl/reward.py.
 
-Reward definition (aligned with paper Section 5 / Abstract):
+Original scoring rule:
 - If verifiable acceptance gate (or cross-segment join gate) fails: R = 0.0
 - If gate passes: R = 0.5 + 0.25 * T + 0.25 * A
   where:

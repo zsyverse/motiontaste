@@ -1,6 +1,8 @@
-# 四工具短视频 · 轨迹和 Qwen3.5-9B LoRA
+# 四工具短视频 · 历史 LoRA 试验
 
-[回到项目](../../../README.md) · [完整轨迹格式](TRAJECTORIES.md) · [查看渲染与源码](../../../docs/VIEW_TOOL.md) · [五阶段方案](../../../docs/POST_TRAINING.md)
+本页记录 500 条完整轨迹的早期实验。当前训练使用[四阶段全参数路线](../../../../../TRAINING.md)，从[服务器手册](../../../../../06_Experiments/SERVER_TASKS.md)启动。这里的 `train_full.py` 指整段序列的 LoRA 试训。
+
+[回到项目](../../../README.md) · [完整轨迹格式](TRAJECTORIES.md) · [查看渲染与源码](../../../docs/VIEW_TOOL.md) · [四阶段方案](../../../docs/POST_TRAINING.md)
 
 **计数单位是视频。** 一条轨迹从客户需求开始，保留每次调用和观察，到一次成功的 `finish` 和一份可解码 MP4 为止。同一个视频内的多次写入、修复和查看仍然只计一次。
 

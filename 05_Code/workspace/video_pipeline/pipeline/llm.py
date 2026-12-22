@@ -233,6 +233,79 @@ def _codex_chat(messages: list[dict[str, Any]], model: str, timeout: int) -> tup
         return text, {"total_tokens": total, "prompt_tokens": 0, "completion_tokens": total}
 
 
+def is_agy_model(model: str) -> bool:
+    """`agy-<模型名>`：通过本机 Antigravity CLI（Google 账号登录）调用，例如 agy-gemini-4-carbon-medium。"""
+    return model.lower().startswith("agy-")
+
+
+def _agy_chat(messages: list[dict[str, Any]], model: str, timeout: int) -> tuple[str, dict[str, Any]]:
+    """用 `agy -p` 调用一次。它的消息只能放文字，所以图片存进空工作目录，让模型用 read_file 打开。
+    事件流里核对每张图都真的打开过，且没有用别的工具；否则这次回答作废。"""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="agy_llm_") as tmp:
+        work = Path(tmp).resolve()
+        images: list[str] = []
+        blocks = []
+        for msg in messages:
+            content = msg.get("content")
+            if isinstance(content, list):
+                texts = []
+                for part in content:
+                    if part.get("type") == "text":
+                        texts.append(part.get("text", ""))
+                    elif part.get("type") == "image_url":
+                        url = (part.get("image_url") or {}).get("url", "")
+                        if not url.startswith("data:") or "," not in url:
+                            raise ValueError("agy takes images as data URLs only")
+                        name = f"image_{len(images) + 1:02d}." + ("png" if "image/png" in url[:30] else "jpg")
+                        (work / name).write_bytes(base64.b64decode(url.split(",", 1)[1]))
+                        images.append(name)
+                        texts.append(f"[{name}]")
+                content = "\n".join(texts)
+            blocks.append(f"[{str(msg.get('role', 'user')).upper()}]\n{content}")
+        rule = "You are being used as a plain language model inside an automated pipeline. "
+        if images:
+            rule += ("The images of this request are files in the current directory: " + ", ".join(images) +
+                     ". Open every one of them with your file viewing tool before answering. Use no other tool. ")
+        else:
+            rule += "Use no tools. "
+        rule += "Answer directly in your final message, in the output format asked for below."
+        settings = {"allowNonWorkspaceAccess": False, "permissions": {"allow": []}}
+        cmd = ["agy", "-p", "\n\n".join([rule, *blocks]), "--model", model[len("agy-"):],
+               "--output-format", "stream-json", "--sandbox", "--disable-slash-commands", "--no-server",
+               "--settings", json.dumps(settings)]
+        proc = subprocess.run(cmd, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+        opened, others, result = set(), set(), {}
+        for line in proc.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            step = event.get("step_update") or {}
+            if event.get("event") == "result":
+                result = event.get("result") or {}
+            elif step.get("step_type") == "tool" and step.get("state") == "DONE":
+                info = step.get("tool_info") or {}
+                if step.get("tool_name") != "read_file":
+                    others.add(str(step.get("tool_name")))
+                elif not info.get("error"):
+                    opened.add(Path(str((info.get("parameters") or {}).get("Path", ""))).name)
+        text = str(result.get("response") or "").strip()
+        if result.get("status") != "SUCCESS" or not text:
+            raise RuntimeError(f"agy failed ({proc.returncode}): {result.get('error') or proc.stderr[-400:]}")
+        if others:
+            raise RuntimeError(f"agy used other tools: {sorted(others)}")
+        missing = [name for name in images if name not in opened]
+        if missing:
+            raise RuntimeError(f"agy did not open {missing}")
+        used = result.get("usage") or {}
+        return text, {"total_tokens": used.get("total_tokens", 0), "prompt_tokens": used.get("input_tokens", 0),
+                      "completion_tokens": used.get("output_tokens", 0),
+                      "completion_tokens_details": {"reasoning_tokens": used.get("thinking_tokens", 0)}}
+
+
 def chat_completion_ex(
     messages: list[dict[str, Any]],
     *,
@@ -246,11 +319,12 @@ def chat_completion_ex(
     meta: Optional[dict[str, Any]] = None,
 ) -> tuple[str, bool]:
     """调用模型，返回 (文本, 是否被 max_tokens 截断)。meta 只写进调用记录（镜头号、第几次尝试等），不发给模型。"""
-    if is_codex_model(model):
+    if is_codex_model(model) or is_agy_model(model):
+        client = _codex_chat if is_codex_model(model) else _agy_chat
         last: Optional[Exception] = None
         for attempt in range(1, retries + 1):
             try:
-                content, usage = _codex_chat(messages, model, timeout=max(timeout, 1800))
+                content, usage = client(messages, model, timeout=max(timeout, 1800))
             except Exception as exc:  # noqa: BLE001
                 if "usage limit" in str(exc):
                     raise
@@ -259,14 +333,14 @@ def chat_completion_ex(
                 continue
             content = _strip_think_tags(content)
             if not content:
-                last = RuntimeError("empty codex reply")
+                last = RuntimeError("empty reply")
                 continue
             _record_usage(usage, False, tag)
             print(f"    [{model} usage] total={usage['total_tokens']}", flush=True)
             _log_call({"tag": tag, "meta": meta or {}, "model": model, "temperature": None,
                        "truncated": False, "usage": usage, "reply": content}, messages)
             return content, False
-        raise RuntimeError(f"codex failed after {retries} retries: {last}")
+        raise RuntimeError(f"{model} failed after {retries} retries: {last}")
     base_url, api_key = load_api_key(model)
     url = f"{base_url}/chat/completions"
     headers = {

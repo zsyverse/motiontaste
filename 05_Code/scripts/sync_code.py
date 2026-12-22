@@ -1,13 +1,16 @@
 """Copy source files without collecting generated tasks, media, weights or logs."""
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 root = Path(sys.argv[1]).resolve()
 dest = Path(__file__).resolve().parents[1] / 'workspace'
 pipeline = root / 'video_pipeline'
-paths = {root / name for name in ('README.md','ARCHITECTURE.md','DATA_INVENTORY.md')}
-paths.update(root.glob('docs/*.md'))
+# Training entry points and public documentation are maintained in this repository.
+# Never replace them with an older workspace or import new private deployment notes.
+paths = {root / name for name in ('ARCHITECTURE.md','DATA_INVENTORY.md')}
+paths.update(p for p in root.glob('docs/*.md')
+             if p.name != 'POST_TRAINING.md' and (dest / 'docs' / p.name).is_file())
 paths.update(root.glob('*.legacy.md'))
 paths.update(root.glob('eval/*.py'))
 paths.update(root.glob('eval/*.md'))
@@ -23,6 +26,17 @@ for folder in ('harness','pipeline','tests','renderer','posttraining','motion100
             if f.suffix in {'.html','.js','.css'} and f.parent.name not in {'web','template','guide'}:
                 continue
             paths.add(f)
+protected = {
+    'harness/context.py', 'posttraining/cli.py', 'README.md',
+    'motion1000/README.md', 'motion1000/view1k/README.md', 'motion200/posttraining/README.md',
+    'tests/test_training.py', 'tests/test_training_model.py', 'tests/test_rl.py',
+    'tests/test_rl_verl.py', 'tests/test_rl_media.py',
+}
+paths.difference_update(pipeline / name for name in protected)
+paths.discard(root / 'eval/README.md')
+paths = {p for p in paths if not any(
+    p.is_relative_to(pipeline / 'motion1000' / package) for package in ('training', 'rl')
+)}
 for src in sorted(paths):
     if src.is_symlink() or not src.is_file() or not src.resolve().is_relative_to(root):
         raise ValueError(src)

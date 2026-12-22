@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
+# Run inside a single machine's GPU allocation. Keep paths relative to the caller.
 set -euo pipefail
-
-CONFIG_PATH="${1:-configs/sft/qwen35_9b_lora.yaml}"
-NPROC_PER_NODE="${NPROC_PER_NODE:-8}"
-
-if [[ ! -f "$CONFIG_PATH" ]]; then
-  echo "Config not found: $CONFIG_PATH" >&2
-  exit 1
-fi
-
-echo "[MotionTaste SFT] Launching ms-swift with NPROC_PER_NODE=${NPROC_PER_NODE}, config=${CONFIG_PATH}"
-
-NPROC_PER_NODE="${NPROC_PER_NODE}" \
-MAX_PIXELS="${MAX_PIXELS:-1003520}" \
-swift sft --config "${CONFIG_PATH}" "${@:2}"
+umask 077
+PIPE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../workspace/video_pipeline" && pwd)"
+export PYTHONPATH="${PIPE}:${PYTHONPATH:-}"
+NPROC_PER_NODE=${NPROC_PER_NODE:-1}
+[[ "$NPROC_PER_NODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid NPROC_PER_NODE" >&2; exit 2; }
+for flag in "$@"; do
+    if [[ "$flag" == --run ]]; then
+        exec python -m torch.distributed.run --standalone --nproc-per-node="$NPROC_PER_NODE" \
+            --module motion1000.training.sft "$@"
+    fi
+done
+WORLD_SIZE="$NPROC_PER_NODE" exec python -m motion1000.training.sft "$@"

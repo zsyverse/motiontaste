@@ -1,232 +1,308 @@
-# 服务器任务清单
+# 服务器操作手册 · Qwen3.5-9B 四阶段全参数训练
 
-更新：2026-12-14。本文件写明要在新服务器上跑的实验：每个实验用什么框架、输入是什么、命令是什么、产出放哪、做到什么算完成。按顺序做。
+[训练原理与数据口径](../TRAINING.md) · [已验证的范围](VERIFICATION.md) · [代码入口](../05_Code/README.md)
 
-背景说明见根目录的 [`TRAINING.md`](../TRAINING.md) 和 [`EVAL_DATASETS.md`](../EVAL_DATASETS.md)。下面的命令没有在新服务器上跑过，第一次执行时按报错调整，并把改动记回本文件。
+按顺序执行。假定单机 Linux、Bash、Python 3.12、CUDA BF16、Node.js、FFmpeg、ffprobe。多卡示例使用同一台机器分配到的 8 张卡。把卡数改为调度系统实际分配的数量。9B 权重、长序列激活、优化器、检查点和渲染工作区都需要单独规划容量。**先做预检，再试两步和最长样本，最后正式训练。**
 
-## 总览
-
-两种推理方式各训一份权重，样本不混在一起（2026-12-14 定）：前四类样本训**流水线模型**，智能体轨迹单独训**智能体模型**。两份都从 Qwen3.5-9B 原始权重开始。
-
-| 编号 | 实验 | 框架 | 输入 | 状态 |
-|---|---|---|---|---|
-| 准备 | 装环境、起模型服务 | vLLM、Node.js + Remotion | 本仓库、Qwen3.5-9B 权重 | 待做 |
-| `exp001_base9b_val` | 未训练的 9B 在验证集上的基线 | vLLM 推理 + 本项目流水线 + 评测脚本 | 验证集 450 条 | 待做 |
-| `exp002_sft_data_check` | 整理 SFT 样本并核对长度、图片格式 | `prepare_sft.py`、ms-swift | Hugging Face 上的 8,188 个样本 | 待做 |
-| `exp003_sft_full_pipeline4` | 流水线模型：9B 全量微调（前四类样本） | ms-swift | exp002 的训练文件 | 待做 |
-| `exp004_sft_val` | 流水线模型在验证集上评测，与 exp001 的方式 A 对比 | 同 exp001 | exp003 的检查点 | 待做 |
-| `exp005_sft_full_agent` | 智能体模型：9B 全量微调（只用智能体轨迹） | ms-swift | exp002 的训练文件 | 待做，与 exp003 互不依赖 |
-| `exp006_sft_agent_val` | 智能体模型在验证集上评测，与 exp001 的方式 B 对比 | 同 exp001 | exp005 的检查点 | 待做 |
-| 以后 | 测试集主表、消融、强化学习 | — | — | 有前置条件没满足，见第 7 节 |
-
-## 0. 准备
-
-### 0.1 代码和依赖
-
-```bash
-git clone https://github.com/zsyverse/motiontaste.git && cd motiontaste
-cd 05_Code/workspace/video_pipeline && npm install            # 渲染依赖，版本锁定在 package.json
-node -e "import('@remotion/renderer').then(r => r.ensureBrowser())"   # 无头浏览器
-python3 -m pip install pillow requests
-```
-
-- 需要 Node.js（原电脑用的是 v26.8.1）、Python ≥ 3.10、ffmpeg 和 ffprobe（评测脚本用）。
-- Linux 上无头浏览器要系统库（libnss3、libatk、libgbm 等，见 Remotion 文档 “Linux dependencies”）。
-- 服务器连不上 `remotion.media` 时，把别处下载好的 chrome-headless-shell 放到 `video_pipeline/node_modules/.remotion/chrome-headless-shell/` 后重跑第二条命令。
-
-### 0.2 模型服务
-
-框架：**vLLM**，OpenAI 兼容接口。
-
-```bash
-vllm serve <Qwen3.5-9B 权重路径> --served-model-name qwen3.5-9b \
-  --host 127.0.0.1 --port 31064 \
-  --enable-auto-tool-choice --tool-call-parser hermes
-export LOCAL_LLM_BASE_URLS=http://127.0.0.1:31064/v1     # 分阶段流水线读这个
-export HARNESS_BASE_URL=http://127.0.0.1:31064/v1        # 智能体执行框架读这个
-```
-
-- `--enable-auto-tool-choice --tool-call-parser hermes` 是智能体执行框架要求的。
-- 多张卡就每张卡起一个服务，地址用逗号隔开，两个变量都支持轮询。
-- 上下文长度、显存占用等参数，沿用旧服务器上的启动脚本 `~/motiontaste/serve/serve_qwen9b_pipeline.sh`（不在本仓库里，需要从旧服务器拷过来）。
-
-### 0.3 冒烟测试
-
-```bash
-cd 05_Code/workspace/video_pipeline
-python3 -m pipeline.run_v2 --prompt "A 6-second title card that says HELLO" \
-  --project-dir batch_smoke/one --width 1920 --height 1080 --duration 6 --model qwen3.5-9b
-```
-
-完成标准：`batch_smoke/one/run_summary.json` 生成，日志里走完规划、Shared、逐段、验收四步。
-
-## 1. `exp001_base9b_val`：未训练 9B 的基线
-
-**目的**：得到训练前的分数，后面所有微调结果都和它比。
-
-| 项 | 内容 |
+| 要做的事 | 直接跳转 |
 |---|---|
-| 模型 | Qwen3.5-9B 原始权重 |
-| 任务 | 验证集 `dataset/val/val_holdout_500_all.jsonl` 里的 T2V 442 条 + I2V 8 条；V2C 50 条不跑（两种推理方式都不接收参考视频） |
-| 推理方式 A | 分阶段流水线 `pipeline/run_v2.py`（每步一次独立调用） |
-| 推理方式 B | 智能体执行框架 `harness/run.py`（一段带工具的连续对话） |
-| 评测 | `eval/run_eval.py`，协议 1.1 |
+| 首次拿到仓库 | [准备环境与数据](#setup) |
+| 训练前三个阶段 | [Single](#s1) → [Agent](#s2) → [采集纠错并训练](#s3) |
+| 看效果与定位失败 | [固定验证题](#eval) |
+| 训练第四阶段 | [GRPO 预检、试跑、正式训练与导出](#s4) |
+| 作业中断或换机器 | [断点、存储和故障排查](#resume) |
+
+<a id="setup"></a>
+## 准备环境与数据
+
+### 1. 在服务器上定义一次路径
+
+仓库和实验目录分开。下文的 `$MT_HOME` 是服务器上独立的、可持久化的实验根目录。按部署情况改前几行。重新登录时重新设置变量，续跑沿用同一 `MT_RUN`，新实验换目录。动作和环境日志可能包含私有训练文本，使用受限目录。
 
 ```bash
+git clone https://github.com/zsyverse/motiontaste.git
 cd motiontaste
-VAL=05_Code/workspace/dataset/val/val_holdout_500_all.jsonl
-
-# A. 分阶段流水线：先跑 20 条看通不通，再跑全部
-python3 05_Code/scripts/run_v2_tasks.py --tasks $VAL --batch-dir batch_exp001_base9b_val_v2 --limit 20
-python3 05_Code/scripts/run_v2_tasks.py --tasks $VAL --batch-dir batch_exp001_base9b_val_v2 --parallel 2
-
-# B. 智能体执行框架：先去掉 V2C 任务
-cd 05_Code/workspace/video_pipeline
-python3 -c "
-import json
-rows = [l for l in open('../dataset/val/val_holdout_500_all.jsonl') if json.loads(l)['mode'] != 'V2C']
-open('val_t2v_i2v.jsonl', 'w').writelines(rows)"
-python3 -m harness.run --tasks val_t2v_i2v.jsonl --batch-dir batch_exp001_base9b_val_agent --model qwen3.5-9b --parallel 2
-
-# 评分：先做不调用评委的成片检查，再做完整评分
-cd ..
-python3 eval/run_eval.py score --tasks dataset/val/val_holdout_500_t2v_i2v.jsonl \
-  --videos video_pipeline/batch_exp001_base9b_val_v2 --out ../../07_Results/raw/exp001_v2 --no-judge
-python3 eval/run_eval.py score --tasks dataset/val/val_holdout_500_t2v_i2v.jsonl \
-  --videos video_pipeline/batch_exp001_base9b_val_v2 --out ../../07_Results/raw/exp001_v2
-# 方式 B 同样两条命令，--videos 和 --out 换成 agent 的目录
+set -euo pipefail
+umask 077
+export REPO="$PWD"
+export MT_HOME="$HOME/experiments/motiontaste"
+export QWEN_BASE="$HOME/models/Qwen3.5-9B"
+export MT_ARCHIVES="$MT_HOME/archives/sft22"
+export MT_DATA="$MT_HOME/checked/sft22"
+export MT_RUN="$MT_HOME/runs/full-01"
+export MT_PIPE="$REPO/05_Code/workspace/video_pipeline"
+export NPROC_PER_NODE=8
+export TOKENIZERS_PARALLELISM=false
+export PYTHONPATH="$MT_PIPE:$REPO/05_Code/src${PYTHONPATH:+:$PYTHONPATH}"
+mkdir -p "$MT_HOME/envs" "$MT_RUN" "$MT_HOME/tmp"
+export TMPDIR="$MT_HOME/tmp"
+if [ -e "$MT_RUN/code-revision.txt" ]; then
+  test "$(git rev-parse HEAD)" = "$(cat "$MT_RUN/code-revision.txt")"
+else
+  git rev-parse HEAD > "$MT_RUN/code-revision.txt"
+fi
+df -h "$MT_HOME"
+nvidia-smi
 ```
 
-**产出**：每种推理方式一份 `report.md`、`report.json`、`per_task.tsv`。把成片率、核对项成立比例、任务通过率、质量分四个数（带置信区间）记进 `06_Experiments/exp001_base9b_val.md`。
-
-**要先定的两件事**：
-
-- **验收没通过的成片交不交**：`run_v2` 默认不渲染验收为 reject 的视频，这些任务会记成片失败。要交就加 `--render-rejected`。同一张表里的所有系统必须用同一种做法。
-- **评委在哪跑**：默认评委 `codex-gpt-6.2-sol` 需要 Codex CLI 并登录。450 条约 400 万 token（每条约 9 千）。服务器上不方便装 Codex 的话，把成片目录拷回原电脑再评分；`--no-judge` 的成片检查可以直接在服务器上跑。
-
-**注意**：`run_v2_tasks.py` 是 2026-12-14 新写的，只试过打印命令，没有实际跑过整批。
-
-## 2. `exp002_sft_data_check`：整理并核对 SFT 样本
-
-**目的**：生成训练文件，并在开训前排除两个已知风险。
+已经有压缩包时把 `MT_ARCHIVES` 指向存放它们的目录。若需要从私有数据仓库取回，先在服务器用有权限的账号登录并设置 `MT_DATASET_ID`。下面使用冻结版本，公开仓库不存访问令牌。基座使用项目校验过的完整 Qwen3.5-9B 本地快照，包含 `config.json`、`model.safetensors.index.json`、分片、分词器、对话模板和处理器配置。仅有权重文件无法重建监督区间。
 
 ```bash
-cd motiontaste/05_Code
-hf download zhoushengyao/motiontaste-sft-20261212 --repo-type dataset --local-dir data/raw      # 约 2.3 GB
-# 前四类（规划、共用组件、段代码、修改）
-python3 workspace/sft_data_20261212/prepare_sft.py data/sft_pipeline4 data/raw/*.by_video.jsonl \
-  --val-ratio 0.05 --types plan,shared,segment,revise
-# 智能体轨迹，单独一份
-python3 workspace/sft_data_20261212/prepare_sft.py data/sft_agent data/raw/*.by_video.jsonl \
-  --val-ratio 0.05 --types agent
+# 仅在服务器上缺少训练包时执行
+hf download "${MT_DATASET_ID:?set the authorized dataset ID}" single.zip agent.zip \
+  --repo-type dataset --revision c6113354db9e7fb443756950572d48e90126ae4a \
+  --local-dir "$MT_ARCHIVES"
 ```
 
-要核对并记录的三件事：
+### 2. 安装 SFT 与渲染环境
 
-1. **样本数**：两份 `stats.json` 里训练和验证两侧相加，`sft_pipeline4` 应为 plan 1,377、shared 1,377、segment 2,484、revise 2,127，`sft_agent` 应为 agent 823。
-2. **长度**：用 Qwen3.5-9B 的分词器统计每类样本的 token 数（中位数、95 分位、最大值），以及超过 16,384 和 32,768 的各有多少条。格式说明里估计前四类约 0.5–2 万、智能体轨迹约 2–4 万另加几十张图。
-3. **图片格式**：样本里的图片是内嵌的 data URI（`revise` 和 `agent` 两类有图）。用 ms-swift 加载 10 条 `revise` 样本试一次；读不了就先把图片存成文件，再把样本改写成 ms-swift 的 `images` 字段格式。
+使用与节点驱动匹配的 PyTorch 构建。下面版本来自这次验证环境。[Python 配置](../05_Code/pyproject.toml) 分开列出 SFT 和 RL 的依赖。运行代码、数据加载和测试都在 `MT_PIPE` 下完成。
 
-完成标准：上面三项的结果写进 `06_Experiments/exp002_sft_data_check.md`，`configs/sft/` 里的 `max_length` 按统计结果确认或修改。
+```bash
+python3.12 -m venv "$MT_HOME/envs/sft"
+source "$MT_HOME/envs/sft/bin/activate"
+python -m pip install -U pip setuptools wheel
+python -m pip install torch==2.14.0 torchvision==0.29.0
+DS_BUILD_OPS=0 python -m pip install -e "$REPO/05_Code[sft]"
+python -m pip check
+python -m pip list --format=freeze > "$MT_RUN/sft-packages.txt"
 
-## 3. `exp003_sft_full_pipeline4`：全量微调
+cd "$MT_PIPE"
+npm install
+node -e "import('@remotion/renderer').then(r => r.ensureBrowser())"
+node --version
+# Linux x86_64 glibc 节点若缺 ffprobe，可复用已安装的 Remotion 工具
+if ! command -v ffprobe >/dev/null && [ -x "$MT_PIPE/node_modules/@remotion/compositor-linux-x64-gnu/ffprobe" ]; then
+  export PATH="$PATH:$MT_PIPE/node_modules/@remotion/compositor-linux-x64-gnu"
+fi
+ffmpeg -version
+ffprobe -version
+python -B . doctor
+python -c 'import torch; print(torch.cuda.device_count(), torch.cuda.is_bf16_supported())'
+python -B -m unittest tests.test_training tests.test_training_model tests.test_singleturn_release \
+  tests.test_view tests.test_rl tests.test_rl_media
+HARNESS_RENDER_TEST=1 python -B -m unittest tests.test_view_render tests.test_training.RenderReplayTests
+```
 
-**目的**：流水线模型的第一版权重。
+CUDA 检查应显示已分配的卡数和 `True`。真实渲染测试执行仓库里的固定例子。提前安装 Chromium 的系统依赖和字体，确认节点能运行无头浏览器。对模型生成的程序使用隔离的渲染用户或容器，限制网络和挂载，不要把 SSH 密钥或云服务凭据交给生成代码。SFT 只读训练输入，不执行生成的代码。
 
-| 项 | 内容 |
+### 3. 解包并检查所有训练输入
+
+```bash
+cd "$MT_PIPE"
+python -m motion1000.training.data --archives "$MT_ARCHIVES" --data "$MT_DATA" --encode all
+python -m motion1000.training.tasks validation --data "$MT_DATA" --out "$MT_RUN/validation"
+python -m motion1000.training.tasks repair --data "$MT_DATA" --out "$MT_RUN/attempts"
+python -m motion1000.training.tasks rl --data "$MT_DATA" --out "$MT_RUN/rl-pool"
+```
+
+- 首次解包必须指定新目录。校验 ZIP、内部清单、文本、图像、掩码和数据集交叉。`--encode all` 用实际处理器逐条核对，预期 4,100 / 52 与 4,815 / 50 行。重复检查用 `python -m motion1000.training.data --data "$MT_DATA" --encode all`。`sample` 只复核各分区首行、末行和最长行的模型输入。
+- `validation/tasks.jsonl` 含 50 道短片开发题。`attempts/tasks.jsonl` 含 2,000 道训练题，只用来让 S2 尝试。`rl-pool/train.parquet` 是单独的 1,587 道 RL 训练题。三者不能互换。题单已有时复用，去掉 `--out` 可只查统计。
+- 只想检查一个小批次时，另建题单。例如 `python -m motion1000.training.tasks repair --count 10 --data "$MT_DATA" --out "$MT_RUN/try10"`。后面采集和重放必须使用同一题单及同一 S2。
+
+<a id="s1"></a>
+## 阶段 1　从基座训练 Single
+
+以下命令使用同一组 Bash 数组。`train_sft.sh` 调用仓库的 Hugging Face Trainer 入口。默认仅检查数据、阶段、模型接续和批量，传 `--run` 才用 torchrun 启动当前节点的训练。`--zero2` 选择 DeepSpeed ZeRO-2，省略时为原生单卡或 DDP。
+
+```bash
+cd "$MT_PIPE"
+SFT=(bash "$REPO/05_Code/scripts/train_sft.sh")
+COMMON=(--data "$MT_DATA" --zero2 "$REPO/05_Code/configs/sft/zero2.json"
+        --epochs 1 --accum 2 --save-steps 50 --seed 1217)
+ONE=(single "${COMMON[@]}" --lr 1e-5)
+
+"${SFT[@]}" "${ONE[@]}" --out "$MT_RUN/S1"
+"${SFT[@]}" "${ONE[@]}" --out "$MT_RUN/probe-single" --max-steps 2 --run
+"${SFT[@]}" "${ONE[@]}" --out "$MT_RUN/S1" --run 2>&1 | tee "$MT_RUN/S1.log"
+test -f "$MT_RUN/S1/complete.json"
+python -m motion1000.training.processor --model "$MT_RUN/S1/model"
+```
+
+试跑跳过预热，确认有限损失、非零学习率、有效梯度、保存和重新加载。正式作业从基座重新开始。`S1/run.json` 记录启动时的配置，`history.json` 记录各步和验证损失，`model/` 是原生全量权重。`complete.json` 最后落盘。运行下面的[同题验证](#eval)记录基座和 S1。
+
+<a id="s2"></a>
+## 阶段 2　从 S1 训练 Agent
+
+```bash
+TWO=(agent "${COMMON[@]}" --lr 5e-6 --parent "$MT_RUN/S1")
+"${SFT[@]}" "${TWO[@]}" --out "$MT_RUN/S2"
+"${SFT[@]}" "${TWO[@]}" --out "$MT_RUN/probe-long" --max-steps 1 --longest-only --run
+"${SFT[@]}" "${TWO[@]}" --out "$MT_RUN/S2" --run 2>&1 | tee "$MT_RUN/S2.log"
+test -f "$MT_RUN/S2/complete.json"
+```
+
+`--parent` 接收运行目录。最长样本试跑让每张卡反复加载 48,983 token 的整段轨迹，便于发现显存峰值或图像网格错误。正式训练仍从 S1 开始，读取 4,815 条完整轨迹。比较 S1 / S2 闭环表现，确认模型可以解析工具、读反馈和交片，再用 S2 采集纠错数据。
+
+
+<a id="s3"></a>
+## 阶段 3　先让 S2 出错，重放确认修复，再全量训练
+
+本节的本地推理使用单卡和贪心解码。一次只装载一个模型，使用作业分配到的第一张可见卡。先核对它的显存能容纳权重、图像和长上下文。教师需要另行准备。现成的两份 ZIP 只包含前两个阶段。
+
+### 3.1 学生采集
+
+```bash
+cd "$MT_PIPE"
+ATTEMPT=(--data "$MT_DATA" --tasks "$MT_RUN/attempts/tasks.jsonl" --checkpoint "$MT_RUN/S2")
+python -m motion1000.training.rollout repair "${ATTEMPT[@]}" --out "$MT_RUN/student"
+python -m motion1000.training.rollout repair "${ATTEMPT[@]}" --out "$MT_RUN/student" --run
+cat "$MT_RUN/student/summary.json"
+```
+
+预检只核对父权重、划分和题单。执行后，每题在 `student/<题号的 SHA-256>/` 保存 `rollout.json`、`trace/turns.json`、观察图和工作区。`first_failure` 表示还有机会让教师接手，故障采集不能当作完整交片评测。相同参数重跑会跳过已完成且摘要一致的题。
+
+### 3.2 教师修复与重放
+
+`MT_TEACHER` 指向独立的本地多模态教师。该实现使用与 Qwen3.5-9B **相同的分词器、图像处理和工具模板**，需要可由 `AutoModelForImageTextToText` 加载的完整权重。下例填写自己的已授权目录。前两阶段的 DeepSeek 数据来源与本节本地教师是两个环节。尚未指定正式纠错教师或生成正式 S3 样本。
+
+```bash
+export MT_TEACHER="$HOME/models/compatible-teacher"
+FIX=("${ATTEMPT[@]}" --student "$MT_RUN/student" --teacher "$MT_TEACHER"
+     --out "$MT_RUN/replayed")
+python -m motion1000.training.repair "${FIX[@]}"
+python -m motion1000.training.repair "${FIX[@]}" --run
+python -c 'import json,sys; print(json.load(open(sys.argv[1]))["counts"])' "$MT_RUN/replayed/summary.json"
+```
+
+检查被接受的修复是否真正解决原错误，尤其是计划删项、文字消失、布局和运动方向。重放会重新执行学生历史并比较反馈、文件和画面，发生漂移时停止。先核对渲染依赖和输入版本。候选未通过时保留判定记录。**没有通过重放的学生修复时，先分析故障或扩大合规采集，不能直接跳成教师自修复实验。**
+
+### 3.3 打包、核对并训练 S3
+
+```bash
+python -m motion1000.training.mix --data "$MT_DATA" --checkpoint "$MT_RUN/S2" \
+  --repairs "$MT_RUN/replayed" --out "$MT_RUN/mix"
+cat "$MT_RUN/mix/mix.json"
+
+THREE=(repair "${COMMON[@]}" --lr 2e-6 --parent "$MT_RUN/S2" --repairs "$MT_RUN/mix")
+"${SFT[@]}" "${THREE[@]}" --out "$MT_RUN/S3"
+"${SFT[@]}" "${THREE[@]}" --out "$MT_RUN/S3" --run 2>&1 | tee "$MT_RUN/S3.log"
+test -f "$MT_RUN/S3/complete.json"
+```
+
+如需仅训练人审通过的学生修复，在 `mix` 命令增加 `--approved "$MT_RUN/approved.txt"`，文件每行一个已通过重放的原题号。检查 `mix.json` 的三类行数、父模型摘要和 `summary.json` 的监督量。`--repairs` 在打包命令指向重放结果，在 SFT 命令指向已编码的混合集。
+
+<a id="eval"></a>
+## 各阶段共用的验证
+
+基座和每个完成的阶段各执行一次对应命令。在 SFT 环境下运行，预算固定，不调用评分模型。下面的 Bash 函数只负责开发集闭环推理，调用前确保相应权重已经生成。
+
+```bash
+cd "$MT_PIPE"
+run_motiontaste_validation() {
+  local label="$1"
+  shift
+  python -m motion1000.training.rollout validation \
+    --data "$MT_DATA" --tasks "$MT_RUN/validation/tasks.jsonl" \
+    --out "$MT_RUN/val-$label" "$@" --run
+  cat "$MT_RUN/val-$label/summary.json"
+}
+run_motiontaste_validation base
+run_motiontaste_validation S1 --checkpoint "$MT_RUN/S1"
+run_motiontaste_validation S2 --checkpoint "$MT_RUN/S2"
+run_motiontaste_validation S3 --checkpoint "$MT_RUN/S3"
+```
+
+- `delivered / tasks` 是技术交片率，`next_accept / explicit_failures` 是下一回复恢复预览率，`output_tokens / tasks` 是每题平均生成量。检查 `stops`、每题 `metrics.json` 与 `out/final.mp4`。技术交片还需人工或独立评委核对画面内容。
+- 对比要使用同一题单、解码和执行预算。用独立目录保存每个模型的输出，保留失败项。开发题没有最终评测的完整核对项，不能直接拿作论文主表。
+- 正式测试使用[独立评测题](../EVAL_DATASETS.md)和[评测协议](../05_Code/workspace/eval/EVALUATION.md)。评测器接收 `<task_id>.mp4` 或 `<task_id>/out/final.mp4`。不要把上面按哈希命名的开发集目录直接传给它。最终测试要另备对应题号的成片，长片用多段执行器。
+
+<a id="s4"></a>
+## 阶段 4　全量 GRPO
+
+### 4.1 安装独立的 RL 环境
+
+```bash
+deactivate
+python3.12 -m venv "$MT_HOME/envs/rl"
+source "$MT_HOME/envs/rl/bin/activate"
+python -m pip install -U pip setuptools wheel
+python -m pip install -e "$REPO/05_Code[rl]"
+python -m pip install "verl @ git+https://github.com/verl-project/verl.git@1e6d6885a7150c07d422abf922a5b56d8139b2c4"
+python -m pip check
+python -m pip list --format=freeze > "$MT_RUN/rl-packages.txt"
+cd "$MT_PIPE"
+python -B -m unittest tests.test_rl tests.test_rl_verl
+```
+
+确保没有跳过 verl 集成测试。生产节点还需要与 GPU、CUDA 和 PyTorch 匹配的注意力内核及 vLLM 运行环境。Ray 工作进程要能读取相同的代码、模型、数据与输出绝对路径，并继承评委及渲染环境变量。两步试跑用于检查采样、图像拼接、参数更新、权重同步和存盘。
+
+### 4.2 配好评委，先做无调用预检
+
+选择与最终评测不同的视觉模型。下面示范使用已有的、兼容 OpenAI 接口的独立本地评委。将服务名和地址替换为自己的部署。使用 `qwen` 开头的服务名会走本地客户端。若选用经授权的外部评委，先确认题目和画面可发送以及调用预算。预检只检查名称和训练输入，不验证服务连通性。
+
+```bash
+export JUDGE=qwen-visual-judge
+export LOCAL_LLM_BASE_URLS=http://127.0.0.1:31064/v1
+export MODEL_PATH="$MT_RUN/S3/model"
+export TRAIN_FILE="$MT_RUN/rl-pool/train.parquet"
+export N_GPUS="$NPROC_PER_NODE" GEN_TP=1 BRIEFS=8 GROUP=4 OPPONENTS=2
+export WORKERS=8 JUDGE_JOBS=8 LR=1e-6 EPOCHS=1
+export ROLLOUT_GPU_MEM_UTIL=0.5 TEMPERATURE=1.0
+GRPO=(bash "$REPO/05_Code/scripts/train_grpo.sh")
+export EXPERIMENT_NAME=motiontaste-probe OUT="$MT_RUN/probe-rl"
+PROBE=1 SAVE_FREQ=1 "${GRPO[@]}"
+```
+
+脚本核对 S3 完成凭证、参数文件、RL 题单摘要、Parquet 中的每条提示和卡数。按默认配置，每次更新最多 32 条轨迹、64 次逻辑评判。两步最多 64 条轨迹、128 次逻辑评判。完整一轮上界为 6,348 条轨迹和 12,696 次逻辑评判。服务重试可能产生额外请求。评委、渲染与 GPU 均可能产生成本。
+
+### 4.3 两步试跑与正式训练
+
+```bash
+PROBE=1 SAVE_FREQ=1 "${GRPO[@]}" --run
+```
+
+检查 `$OUT/train.log`、`rollouts/` 和 `checkpoints/`，核对每组同一题号、四次尝试、奖励组成、`skipped`、KL、梯度与显存。先确认运行到了真实更新、评委正常返回，且能保存检查点。再从 S3 在新目录开始正式实验。
+
+```bash
+export EXPERIMENT_NAME=motiontaste-full-grpo OUT="$MT_RUN/S4"
+export SAVE_FREQ=10
+"${GRPO[@]}"
+"${GRPO[@]}" --run
+```
+
+### 4.4 导出可独立评测的模型
+
+verl 的 FSDP 分片保留给续训。下面将最后一次保存的策略合并为 Hugging Face 模型。显式核对选择的步数。按开发集选用更早的检查点时更换 `STEP` 和导出目录，记录选择依据。
+
+```bash
+STEP=$(cat "$MT_RUN/S4/checkpoints/latest_checkpointed_iteration.txt")
+ACTOR="$MT_RUN/S4/checkpoints/global_step_${STEP}/actor"
+test -d "$ACTOR"
+test ! -e "$MT_RUN/S4/model"
+python -m verl.model_merger merge --backend fsdp \
+  --local_dir "$ACTOR" --target_dir "$MT_RUN/S4/model"
+python -m motion1000.training.processor --model "$MT_RUN/S4/model"
+printf '%s\n' "$STEP" > "$MT_RUN/S4/exported-step.txt"
+
+deactivate
+source "$MT_HOME/envs/sft/bin/activate"
+run_motiontaste_validation S4 --export "$MT_RUN/S4/model"
+```
+
+不要把采样结果或分片目录当成独立推理模型。导出后按相同预算评估 S3 和 S4，分开报告训练评委得分、独立评测与人工抽查。
+
+<a id="resume"></a>
+## 中断恢复与排查
+
+| 情况 | 处理方式 |
 |---|---|
-| 框架 | ms-swift（`swift sft`），DeepSpeed ZeRO-3 |
-| 起点 | Qwen3.5-9B 原始权重 |
-| 方式 | 全量微调，视觉编码器冻结 |
-| 数据 | `data/sft_pipeline4/train.jsonl`（前四类，约 7,000 个样本），`val.jsonl` 只用来看损失 |
-| 配置 | `configs/sft/qwen35_9b_full.yaml`：2 个 epoch、学习率 1e-5、cosine、批大小 1 × 累积 8、`max_length` 32,768、每 100 步存一次 |
+| 三个 SFT 阶段之一中断 | 回到同一 Python 环境和提交，保留 `run.json`。原命令加 `--resume` 指向同一输出目录下完整保存的 `checkpoint-N`。参数、父阶段、数据摘要和卡数应一致 |
+| SFT 阶段已完成 | 使用 `complete.json` 与 `model/` 作为下一阶段输入。要重训时另建输出目录。单独拷走一个权重分片不足以续训 |
+| 学生或教师作业中断 | 原命令重跑，核对已有逐题结果后跳过。换题单、模型或预算要新建输出目录。混合集打包使用新目录 |
+| RL 作业中断 | 同一 `OUT`、同一评委和参数，设置 `RESUME=1`。确认 `latest_checkpointed_iteration.txt` 对应的完整分片仍在。用 `tee -a` 追加日志 |
+| 出现未期望的哈希、分词或图像网格差异 | 核对基座快照、项目提交、训练包与处理器版本。先跑 `training.processor` 检查完整导出。不要单独替换 tokenizer 文件或跳过检查 |
+| 显存不足 | 先查峰值样本、卡数、ZeRO-2 和梯度检查点。微批已为 1，继续调小梯度累积无法降低单条长轨迹激活。增加可用显存、采用实测可行的分片策略后重新试跑。不能截掉动作或推理后沿用旧标签 |
+| 评委无回复、整组跳过 | 先查服务名、图像支持、可用额度、限流和网络，再查渲染环境。`skipped` 和真实未交片分开统计，检查三组失败保护是否触发 |
+| 交片率高但画面不对 | 回看 `out/final.mp4` 和过程图片，分别标记需求遗漏、错字、布局和时序。先用训练侧样本修正问题，保持验证与测试集合封闭 |
 
 ```bash
-cd motiontaste/05_Code
-uv sync --extra sft          # 或 pip install ms-swift deepspeed peft
-NPROC_PER_NODE=<显卡数> bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml \
-  --dataset data/sft_pipeline4/train.jsonl --val_dataset data/sft_pipeline4/val.jsonl \
-  --output_dir outputs/exp003_sft_full_pipeline4
+# 仅在 S2 中断且 checkpoint-50 确实存在时使用。其余参数与启动时保持一致
+"${SFT[@]}" "${TWO[@]}" --out "$MT_RUN/S2" --resume "$MT_RUN/S2/checkpoint-50" \
+  --run 2>&1 | tee -a "$MT_RUN/S2.log"
+
+# 仅在正式 S4 中断时，在 RL 环境中恢复第 4.2 和 4.3 节的正式参数
+RESUME=1 "${GRPO[@]}" --run
 ```
 
-- 只用前四类样本：它们对应分阶段流水线的四步。智能体轨迹不混进来，单独在 exp005 里训。
-- 配置文件默认的数据路径是 `data/sft/`，所以上面用命令行参数覆盖；配置里的超参数是 2026-12-09 写的初值，没有调过。
-- 显存不够跑全量微调时，改用 `configs/sft/qwen35_9b_lora.yaml`（LoRA，rank 32），实验名相应改成 `exp003_sft_lora_pipeline4`。
-- 配置里 `report_to: wandb`，服务器不能联网就改成 `tensorboard`。
-
-**产出**：`outputs/exp003_sft_full_pipeline4/` 下的检查点和训练日志。在 `06_Experiments/exp003_sft_full_pipeline4.md` 里记下显卡数、训练时长、最终训练损失和验证损失。
-
-## 4. `exp004_sft_val`：微调后评测
-
-**目的**：回答“微调有没有用”。
-
-1. 用 vLLM 起 exp003 的检查点（步骤同 0.2，权重路径换成检查点，`--served-model-name` 仍是 `qwen3.5-9b`）。
-2. 用和 exp001 **完全相同**的命令跑分阶段流水线，批次目录换成 `batch_exp004_sft_val_v2`。
-3. 用相同的评测命令评分，结果放 `07_Results/raw/exp004_v2`。
-4. 与 exp001 做成对比较：
-
-```bash
-cd motiontaste/05_Code/workspace
-python3 eval/run_eval.py pair --tasks dataset/val/val_holdout_500_t2v_i2v.jsonl \
-  --a video_pipeline/batch_exp004_sft_val_v2 --b video_pipeline/batch_exp001_base9b_val_v2 \
-  --out ../../07_Results/raw/exp004_vs_exp001
-```
-
-- 有多个检查点时，先各跑验证集的前 100 条（`--limit 100`）挑一个，再用挑中的跑全部 450 条。
-- 流水线模型只测分阶段流水线；智能体执行框架用 exp005 的权重在 exp006 里测。
-
-**产出**：`06_Experiments/exp004_sft_val.md`，一张表两行（exp001、exp004），四个指标加成对胜率。
-
-## 5. `exp005_sft_full_agent`：智能体模型
-
-**目的**：智能体执行框架用的权重。只用智能体轨迹训，与 exp003 互不依赖，显卡够的话可以同时跑。
-
-| 项 | 内容 |
-|---|---|
-| 框架 | ms-swift（`swift sft`），DeepSpeed ZeRO-3 |
-| 起点 | Qwen3.5-9B 原始权重（不是 exp003 的检查点） |
-| 数据 | `data/sft_agent/train.jsonl`（823 条轨迹的 95%，约 780 条），带工具定义 `tools` 和多轮工具调用 |
-| 配置 | `configs/sft/qwen35_9b_full.yaml`，`max_length` 按 exp002 的统计设置 |
-
-```bash
-cd motiontaste/05_Code
-NPROC_PER_NODE=<显卡数> bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml \
-  --dataset data/sft_agent/train.jsonl --val_dataset data/sft_agent/val.jsonl \
-  --output_dir outputs/exp005_sft_full_agent
-```
-
-开训前要先解决的三件事（都依赖 exp002 的结果）：
-
-- **长度**：轨迹约 2–4 万 token 另加几十张图，配置里的 `max_length` 32,768 会丢掉超长的轨迹。按 exp002 的统计决定是调大上限还是接受丢弃，并记下实际用了多少条。
-- **图片数**：推理时执行框架一次请求最多带 4 张图（`--max-images 4`），较早的图在请求里省略；训练样本里的图片数要和这个做法对齐，否则训练和推理看到的输入不一致。
-- **样本少**：只有 823 条，2 个 epoch 的步数很少。epoch 数是初值，按验证损失调整；教师额度恢复后新增的轨迹继续并入。
-
-**产出**：`outputs/exp005_sft_full_agent/` 下的检查点；`06_Experiments/exp005_sft_full_agent.md` 记录实际用的样本数、被长度上限丢掉的条数、训练时长和损失。
-
-## 5b. `exp006_sft_agent_val`：智能体模型评测
-
-1. 用 vLLM 起 exp005 的检查点，启动参数必须带 `--enable-auto-tool-choice --tool-call-parser hermes`。
-2. 用和 exp001 方式 B **完全相同**的命令跑智能体执行框架，批次目录换成 `batch_exp006_sft_agent_val_agent`。
-3. 评分后与 exp001 方式 B 的成片做成对比较（命令同第 4 节，目录换成这两个）。
-
-**产出**：`06_Experiments/exp006_sft_agent_val.md`，一张表两行（exp001 方式 B、exp006）。流水线模型和智能体模型谁更好，用 exp004 和 exp006 的成片再做一次成对比较。
-
-## 6. 记录规则
-
-- 每个实验一份 `06_Experiments/<实验名>.md`，写日期、git commit、命令、结果表、现象。
-- 批次目录名用 `batch_<实验名>_<推理方式>`；评测结果放 `07_Results/raw/<实验名>_<推理方式>/`（这个目录不进 git），汇总表放 `07_Results/`。
-- 生成出的批次目录（`video_pipeline/batch_*`）不进 git。
-- 换评委或换协议版本必须换结果目录，不同版本的分数不能放在同一张表里。
-- 测试集、验证集的任务和成片不能回流到训练数据。
-
-## 7. 以后的实验和各自的前置条件
-
-| 实验 | 对应论文里的表 | 还缺什么 |
-|---|---|---|
-| 测试集主结果（400 条 + 小子集 3 次重复） | 主表 | 验证集上选定检查点；对比系统里的多智能体基线还没实现；直接生成基线的脚本还没写 |
-| I2V、V2C 结果 | I2V / V2C 表 | 两种推理方式都还不支持 V2C |
-| 流水线消融（去掉修改、去掉共用组件等） | 流水线消融表 | `run_v2` 目前只有 `--revise-rounds 0` 这一个开关，其余开关要先加 |
-| 训练消融（只训规划、只训写代码、不要修改样本等） | 训练消融表 | exp003 跑通后，用 `prepare_sft.py --types` 切不同的样本组合重训 |
-| 强化学习 | 训练消融表后三行 | verl 配置没接上执行框架的工具定义，训练数据文件没生成，奖励里的成对胜率没实现 |
-| 评委可靠性（换评委、人工标注） | 人工评测表 | 需要另一个家族的评委模型和人工标注 |
-| 继续造训练数据（剩余约 5,200 条任务） | — | 教师模型额度 2026-12-19 恢复；在旧服务器上接着跑，方法见 `05_Code/workspace/server_bundle_all_20261211/README.md` |
+对于独立作业，重新激活对应虚拟环境，恢复本页开头设置的路径、卡数与 Bash 数组。不要覆盖原作业的提交记录。每次实验记录代码提交、环境清单、配置、数据摘要、父模型、实际更新步数、训练时长、峰值显存、评委用量和失败原因。公开记录只写汇总数据。完整日志、样本及模型留在服务器。

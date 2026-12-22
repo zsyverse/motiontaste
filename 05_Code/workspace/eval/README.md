@@ -1,5 +1,9 @@
 # 评测入口与留出边界
 
+[四阶段验证命令](../../../06_Experiments/SERVER_TASKS.md#eval) · [当前数据版本](../../../TRAINING.md#data) · [最终评测规则](EVALUATION.md)
+
+当前以同一批 50 道英文短片题比较基座、三个全量 SFT 检查点和导出的 GRPO 策略。记录技术交付、首次失败后恢复、步数和输出量。下面早期 LoRA 的开发题与结果单列，原始报告保存在服务器。
+
 [四工具试训](../reports/view1k_20261220/index.html#train) · [历史模型对照](../video_pipeline/motion200/comparison.html) · [历史验证统计](../video_pipeline/motion200/posttraining/validation.json) · [历史自主与固定现场记录](../video_pipeline/motion200/posttraining/rollouts.json) · [原始成片评测协议](EVALUATION.md)
 
 ## 四工具独立试训
@@ -34,7 +38,7 @@
 - `dataset/benchmark/not_accepted.txt` 只表示审稿状态，不能代替历史使用清单。已经参与提示、工具或模型选择的现场不得回流到训练和最终盲评。
 - 后续开发诊断从允许的训练来源单独建立，先按题与来源冻结，保留完整失败。纠错训练只从训练侧学生现场提取，另建独立诊断集。
 
-## 五阶段共用的验收表
+## 数据准备与四个训练阶段的验收表
 
 | 阶段 | 主要量 | 分母 |
 |---|---|---|

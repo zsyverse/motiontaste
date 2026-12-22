@@ -1,5 +1,5 @@
-# verl Agentic GRPO 配置骨架：Qwen3.5-9B + MotionTaste Remotion Harness
-# 说明：与 verl 的 hydra 配置体系对齐，可在 scripts/train_grpo.sh 中通过 CLI 覆盖路径与卡数。
+# 历史实验配置，保留用于复查。现行四阶段训练脚本不读取本文件。
+# 当前全参数训练见仓库根目录 TRAINING.md 和 06_Experiments/SERVER_TASKS.md。
 
 algorithm:
   adv_estimator: grpo

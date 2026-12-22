@@ -1,6 +1,6 @@
 # 逐步复核指南
 
-[打开复核页](index.html) · [数据审计](../../../docs/DATA_AUDIT.md) · [五阶段训练方案](../../../docs/POST_TRAINING.md) · [离线代码](../../posttraining)
+[打开复核页](index.html) · [数据审计](../../../docs/DATA_AUDIT.md) · [四阶段全量训练方案](../../../docs/POST_TRAINING.md) · [离线代码](../../posttraining)
 
 ## 先看哪些数据
 

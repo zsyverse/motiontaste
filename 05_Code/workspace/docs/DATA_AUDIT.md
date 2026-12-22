@@ -1,6 +1,6 @@
 # MotionTaste 数据复查
 
-2026-12-19，本地冻结快照。[项目首页](../README.md) · [五阶段方案](POST_TRAINING.md) · [逐步复核](../video_pipeline/motion200/posttraining/index.html) · [代码与命令](../video_pipeline/README.md)
+2026-12-19，本地冻结快照。[项目首页](../README.md) · [四阶段全量训练方案](POST_TRAINING.md) · [逐步复核](../video_pipeline/motion200/posttraining/index.html) · [代码与命令](../video_pipeline/README.md)
 
 **结论**　现有短思考批次适合作为能回放的研究数据。主要风险来自正例选择、独立实现样本不足和正式测评边界。建议先保留原始记录，用逐步索引隔离问题，在复核候选之前不扩量、不开始下一次训练。
 

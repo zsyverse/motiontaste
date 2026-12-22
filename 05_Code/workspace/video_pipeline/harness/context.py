@@ -1,6 +1,7 @@
 """Context selection and Qwen3.5-9B length accounting. No access to future turns."""
 import json
 import math
+import os
 import re
 import sys
 from functools import cache
@@ -100,7 +101,7 @@ def add_memory(user, state, kept):
 @cache
 def resources():
     from jinja2.sandbox import ImmutableSandboxedEnvironment
-    folder = ROOT / ".cache/qwen9"
+    folder = Path(os.environ.get("QWEN_BASE") or ROOT / ".cache/qwen9")
     try:
         from tokenizers import Tokenizer
     except ImportError:

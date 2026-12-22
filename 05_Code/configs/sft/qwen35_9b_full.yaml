@@ -1,5 +1,5 @@
-# ms-swift 全参 SFT 配置：Qwen3.5-9B 多模态多轮工具调用（支持长上下文序列并行）
-# 用法：NPROC_PER_NODE=8 bash scripts/train_sft.sh configs/sft/qwen35_9b_full.yaml
+# 历史实验配置，保留用于复查。现行四阶段训练脚本不读取本文件。
+# 当前全参数训练见仓库根目录 TRAINING.md 和 06_Experiments/SERVER_TASKS.md。
 
 model: Qwen/Qwen3.5-9B
 train_type: full

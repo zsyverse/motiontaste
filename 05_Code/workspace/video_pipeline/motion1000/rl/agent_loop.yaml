@@ -1,0 +1,3 @@
+# Passed to verl as actor_rollout_ref.rollout.agent.agent_loop_config_path.
+- name: four_tool_agent
+  _target_: motion1000.rl.agent_loop.FourToolAgentLoop
