@@ -1,0 +1,324 @@
+% Anonymous long-paper draft. Measured values come from generated/evidence.json.
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times,latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{inconsolata}
+\newif\ifzh\zhfalse
+\input{common}
+
+\title{MotionTaste: Agentic Post-Training for Code-Based Video Generation}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Code-based video generation produces a video by writing a program for a renderer, so that text, timing and layout stay exact and editable. Small open agents are commonly obtained by fine-tuning on teacher trajectories that end in success, which treats the final outcome as a label for every step. We find that the outcome does not certify the steps. In \mval{wide.train} delivered teacher trajectories, \pc{wide.explicitRate} of the replies fail in the environment, and discarding the trajectories that contain them removes \pc{wide.lostRepairRate} of the non-failing replies that revise existing code. We present MotionTaste, which post-trains a 9B multimodal model in four stages: single-turn supervised fine-tuning (SFT) on answers whose own rendering has been checked, agentic SFT that keeps failed replies as context but excludes them from the loss, correction SFT on replay-verified repairs of the student's own failures, and reinforcement learning with a delivery-first reward.
+\pending{headline benchmark numbers for the four stages}
+\end{abstract}
+
+\section{Introduction}
+Code-based video generation produces a video by writing a program that a renderer executes, instead of synthesizing pixels \citep{code2video,compass}. Unlike pixel-space generators \citep{ho2022,cogvideox,wan}, a program gives exact control: text is typeset, timing is specified in frames, and every element remains editable, which suits motion graphics, product promotion and explainer videos. Since a program often does not render as intended at the first attempt, the generator works as an agent \citep{yao2023}. Given a brief, it writes a plan and scene code, reads compiler and layout diagnostics, inspects rendered frames, and revises the program until the video passes the delivery checks.
+
+\input{figs/overview}
+
+This loop is hard to run reliably. A single type error, an edit that no longer matches the source, or a caption that overlaps a title blocks delivery, and many faults are visible only in rendered frames. Even frontier agents show gaps between identifying a defect and delivering a corrected video \citep{vibevideobench}. Small open models are attractive for cost and local deployment, and we ask how such a model can be trained to run this loop.
+
+A common way to obtain a capable small agent is to distill a stronger teacher: record its tool-use trajectories, keep those that end in success, and fine-tune the student on them, optionally followed by reinforcement learning \citep{fireact,agenttuning,swegym,videocoder}. This recipe uses the final outcome as the label of every step, and we find that the outcome does not certify the steps. We call a trajectory \emph{delivered} if it ends with a video that passes all technical checks. In \mval{wide.train} delivered teacher trajectories, \pc{wide.explicitRate} of the replies fail a check, receive a rejected preview or raise a tool error, and \pc{wide.affectedRate} of the trajectories contain at least one such reply (Figure~\ref{fig:repair} in Appendix~\ref{app:legacy} shows an example from an earlier collection). Supervising every reply therefore includes these failed replies as targets. A stricter filter that discards the affected trajectories removes \mval{wide.lostRepairs} of the \mval{wide.repairs} edit replies, which demonstrate how to revise a program after feedback. Passing the technical checks does not settle the visual result either: a model-based review of sampled frames flags \mval{wide.draft.flawed} of \mval{wide.draft.total} reviewed first drafts that had passed every technical check.
+
+Correct step labels may still not suffice, for two reasons. First, the student can reach states that the teacher never visited, where imitation offers no guidance and errors can compound \citep{ross2011}. Second, imitation optimizes likelihood rather than delivery. Reinforcement learning optimizes the outcome directly \citep{shao2024,rlef2025,swerl}, but it needs a policy that already delivers often enough to receive a learning signal, and a reward whose content requirements are fixed by the task rather than by files that the agent writes.
+
+In this paper, we propose MotionTaste, a four-stage post-training framework that fully fine-tunes a 9B open multimodal model into a code-based video agent (Figure~\ref{fig:overview}). Our key idea is to supervise only replies that have not failed an automatic check, while moving the training states from single-turn inputs, to the states the teacher visited, and finally to the states the student reaches by itself. Specifically, \emph{single-turn SFT} first teaches the model to write a plan and to implement a scene from a plan, using only answers whose own rendering has been checked. \emph{Agentic SFT} then continues on complete teacher trajectories with step-level supervision: each reply is joined to the feedback on the file revision it produced, failed replies stay in the history, and only the other replies receive loss, so that a repair is learned next to the failure it fixes. \emph{Correction SFT} rolls out the student, stops at its first failed reply, and trains on a teacher repair of that state once a replay has confirmed that the repair works. Finally, \emph{reinforcement learning} optimizes complete rollouts with a reward that is zero without delivery and otherwise adds checklist coverage and a pairwise preference among the student's own attempts. Each stage prepares the next: correction data are collected where the current student fails, and reinforcement learning starts from a policy that has been trained to deliver. The components build on prior work, namely loss masking of erroneous turns \citep{agentrefine}, dataset aggregation \citep{ross2011} and group-relative policy optimization \citep{shao2024}. Our contribution is their adaptation to an environment that renders and checks every revision, together with the analysis that motivates each stage.
+
+Our study covers one setting: text-to-video briefs for motion-graphics videos that last from a few seconds to several minutes, written as React scenes for one renderer, with one teacher and one 9B student. We evaluate MotionTaste on \mval{bench.t2v} held-out briefs, of which \mval{bench.long} ask for videos longer than 30 seconds. \pending{summary of benchmark results and ablations}
+
+In summary, our contributions are as follows.
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item We propose MotionTaste, a four-stage post-training framework for code-based video agents in which no supervised target has failed an automatic check.
+\item We analyze \mval{wide.train} delivered teacher trajectories step by step and show that the final outcome does not certify individual steps: \pc{wide.explicitRate} of the replies fail, a stricter trajectory filter discards most edit replies, and a model-based frame review flags \pc{wide.draft.flawedRate} of the reviewed first drafts.
+\item We design a correction stage that collects repairs of the student's own failures and admits a teacher repair only after replay, and a delivery-first reward whose checklist is fixed by the task.
+\item \pending{benchmark results for each stage and the ablations of Section~\ref{sec:experiments}}
+\end{itemize}
+We will release the environment, the teacher trajectories and the benchmark.
+
+\section{Related Work}
+\paragraph{Code-based video generation.}
+Programs have been used to generate educational animations \citep{code2video,tea}, logo and motion-graphics animation \citep{logomotion,mover}, and general videos rendered in the browser \citep{compass}, mostly by prompting large general-purpose models. Closer to our work are methods that train open models. ManimTrainer, SimuScene and OpusAnimation fine-tune text-to-code generators and add reinforcement learning with visual rewards \citep{manimtrainer,simuscene,opusanimation}, and Video-Coder trains an interactive agent with SFT and agentic reinforcement learning to build 3D drafts for a downstream video generator \citep{videocoder}. To our knowledge, these methods select supervised data at the level of a whole sample or trajectory. We instead label the individual replies of delivered trajectories, add a correction stage on the student's states, and work in a setting where the rendered output is itself the final video.
+
+\paragraph{Learning visual code from rendering feedback.}
+UICoder filters self-generated interface programs with a compiler and a vision-language model before fine-tuning \citep{uicoder}. Later work uses rendered similarity as a reinforcement learning reward \citep{rlrf,rrvf}, adds multi-turn self-correction \citep{mmrecoder} or step-level rewards \citep{webgenagent}, and replaces similarity to a reference with rubric items that a judge checks on the rendering \citep{ruler,prismacoder}. Our reward follows these rubric-based rewards and adds a delivery term and a preference term within each group.
+
+\paragraph{Agent tuning from trajectories.}
+Fine-tuning on the trajectories of a stronger agent is a common way to build open agents \citep{fireact,agenttuning,agentflan}, including software engineering agents \citep{swegym,swesmith,swemaster}, and the trajectories are usually filtered by final success. Yet failed trajectories are useful when they are marked as such \citep{nat} or mined for good actions \citep{lan2025}, and for terminal agents, training without any filter outperforms success-only filtering \citep{nemotron}. At a finer granularity, process supervision labels individual reasoning steps \citep{lightman2024}, ATLAS trains only on critical steps \citep{atlas2025}, and AgentRefine masks the loss of erroneous turns that a verifier model marks in synthesized trajectories \citep{agentrefine}. Our loss mask follows the same principle. We differ in that the step labels come from execution feedback on real teacher trajectories, and in that we measure how often success-filtered trajectories contain failed steps and what a stricter filter would cost.
+
+\paragraph{Learning from the student's states and outcomes.}
+DAgger addresses the mismatch between expert states and student states by querying the expert on the states the student visits \citep{ross2011}. For language agents, ETO contrasts failed explorations with expert trajectories \citep{song2024}, Agent-R splices a correct trajectory from tree search at the first error that the model identifies \citep{agentr}, and LEAP lets a teacher with privileged information correct student rollouts \citep{leap}. Our correction stage additionally replays every teacher repair of a student state in a copy of the workspace before it becomes a target. For the last stage, we follow work on reinforcement learning with execution feedback \citep{rlef2025,swerl,webrl,agentrlvr} and use group-relative policy optimization \citep{shao2024,deepseekr1}. Since agents can exploit weaknesses of a reward \citep{evilgenie}, our reward takes its checklist from the task and not from the agent's files.
+
+\section{Task, Environment and Teacher Data}
+\label{sec:setting}
+\paragraph{Task.}
+A task consists of a brief $q$ in natural language, a canvas that fixes resolution, frame rate and duration, and a checklist of three to ten statements that can be verified in frames of the finished video, such as ``silver rays fan up behind a stepped tower on a black ground.'' The checklist is written together with the brief when the task is created, and it is not shown to the agent. We use it only in the reward of the last stage and in evaluation.
+
+\paragraph{Environment.}
+The agent delivers a video as a small project that consists of a structured plan, a shared TypeScript module and React scene files, and Remotion renders the project \citep{remotion}. The agent acts through four tools. \act{write} supplies complete files, and \act{edit} applies a batch of exact substitutions, which is cancelled as a whole unless every old string occurs exactly once. \act{view} reads one source file or one rendered frame of the current revision, and \act{finish} submits the project. After every write or edit, a \emph{technical gate} validates the plan and the file dependencies, type-checks the project, renders preview frames, and probes the text boxes, opacity and visible area in these frames. The feedback on a reply falls into one of six classes: a pass; a warning; a \emph{failed check}, when validation or type checking fails; a \emph{rejected preview}, when the probe finds a layout fault such as overlapping text; a \emph{review request}, when the probe finds an issue that it cannot decide; and a \emph{tool error}, when a call cannot be executed. The feedback is returned to the agent together with the preview frames. \act{finish} triggers a clean build and a \emph{delivery check} of the final video for resolution, duration, decodability and visible change, and a trajectory is delivered when this check accepts the video. The gate is technical and cannot tell whether the video shows what the brief asks for. This is the role of the checklist and of a \emph{frame review}, in which a multimodal model compares sampled frames with the brief.
+
+\paragraph{Teacher trajectories.}
+A trajectory for a brief is a sequence $(y_1,o_1,\dots,y_T,o_T)$, where a reply $y_t$ consists of the model's reasoning and its tool calls $a_t$, and the observation $o_t$ consists of the feedback $g_t$ and the preview frames returned for them. The history $h_t=(q,y_1,o_1,\dots,y_{t-1},o_{t-1})$ is everything the agent has seen before reply $t$, and the policy is $\pi_\theta(y_t\mid h_t)$. We add a task index $i$ where several trajectories are involved. Our teacher is \act{deepseek-flash}, a model that returns its reasoning \citep{deepseek}, queried with low reasoning effort. We collect its trajectories on text-to-video briefs that need no external assets and keep a trajectory only if it is delivered. The counts in this paper come from a first collection of short videos, which contains \mval{wide.train} training trajectories (\mval{wide.en} with English and \mval{wide.zh} with Chinese briefs) that contain \mval{wide.replies} teacher replies, and \mval{wide.val} validation trajectories. The split is made by brief and source before any training example is extracted. A second collection covers videos longer than 30 seconds. \pending{counts of the long-video collection; recompute the counts of Sections~\ref{sec:setting} to \ref{sec:method} on the final collection}
+
+\section{Step-Level Analysis of Delivered Trajectories}
+\label{sec:audit}
+Every teacher trajectory in our collection is delivered. Before training on these trajectories, we examine their individual replies. The three findings below motivate the design of MotionTaste.
+
+\input{figs/audit}
+
+\paragraph{Step labels.}
+We tie each reply to the file revision it produced and to the feedback $g_{it}$ on that revision (Appendix~\ref{app:audit} describes the reconstruction). A reply \emph{fails} if $g_{it}$ is a tool error, a failed check or a rejected preview. If a reply contains several calls, the most severe outcome counts, and a missing diagnostic is not read as a pass. A reply is \emph{eligible} as a training target if it does not fail, draws no review request (whose outcome is undetermined), and has recorded reasoning of at most 10,000 tokens, which is a heuristic cap. Figure~\ref{fig:audit}a shows the resulting labels.
+
+\paragraph{Finding 1: delivered trajectories contain many failed replies.}
+\mval{wide.explicit} of the \mval{wide.replies} teacher replies (\pc{wide.explicitRate}) fail, and \mval{wide.affected} of the \mval{wide.train} trajectories (\pc{wide.affectedRate}) contain at least one failed reply. Most of them are failed checks. A label derived from the final outcome treats all of them as positive examples. Whether training on them hurts the student is tested in Section~\ref{sec:ablation}.
+
+\paragraph{Finding 2: a stricter filter removes most revisions.}
+Discarding every trajectory that contains a failed reply removes \mval{wide.lost} of the \mval{wide.supervised} eligible replies (\pc{wide.lostRate}; Figure~\ref{fig:audit}b). \emph{Edit replies}, i.e., eligible replies that revise existing files after feedback, are over-represented in the removed part: \mval{wide.lostRepairs} of \mval{wide.repairs} (\pc{wide.lostRepairRate}) lie in the affected trajectories. This is expected, since edits mostly follow failures, and it shows what the stricter filter costs. By construction, so do all \mval{wide.recoveries} immediate recoveries, which directly follow a failed reply and obtain an accepted preview. In an earlier collection, which is not independent of this one, the same filter likewise removes every immediate recovery (Appendix~\ref{app:legacy}).
+
+\paragraph{Finding 3: first drafts that pass the technical gate are often flagged by the frame review.}
+For \mval{wide.draft.total} trajectories, we rendered the \emph{first draft}, i.e., the first scene write, from its own plan and code and applied the frame review. \pending{how these trajectories were selected} Although all these drafts had passed the technical gate, the review flags \pc{wide.draft.flawedRate} of them (Figure~\ref{fig:audit}c; Table~\ref{tab:drafts} in Appendix~\ref{app:more}). Drafts that the teacher later edited are flagged about three times as often as drafts delivered unchanged (\pc{wide.draft.editedRate} against \pc{wide.draft.sameRate}). Of the \mval{wide.draft.editedFlawed} flagged drafts that were edited, \mval{wide.draft.repaired} were no longer flagged at delivery and \mval{wide.draft.unrepaired} were still flagged (Figure~\ref{fig:draft} in Appendix~\ref{app:more} shows an example).
+
+\paragraph{Implications.}
+We treat a failed reply as an unwanted target but keep it as context for the repair that follows it. This choice leads to the step-level supervision of Stage 2 and is tested in Section~\ref{sec:ablation}. A flawed first draft is an unwanted target for single-turn training, which leads to the screening of Stage 1. Together with its later fix, the same draft forms a verified repair that Stage 3 reuses.
+
+\section{MotionTaste}
+\label{sec:method}
+\subsection{Overview}
+\label{sec:rules}
+MotionTaste post-trains Qwen3.5-9B \citep{qwen35} in four stages (Figure~\ref{fig:overview}). Each stage starts from the checkpoint of the previous one and keeps the reasoning in the training target. Stages 1 to 3 update all parameters, and Stage 4 keeps the vision encoder frozen. Stages 2 to 4 and inference share one sequence format (Appendix~\ref{app:training}), and Table~\ref{tab:stages} in Appendix~\ref{app:more} lists the data of each stage. The stages differ in where the histories come from and in what decides which replies are trained. Two rules hold throughout.
+
+\paragraph{Causal context.}
+A reply is conditioned on the history that existed when it was made, failed replies included. Files of a later revision are not written back into an earlier input.
+
+\paragraph{Verified targets.}
+In the supervised stages, a reply becomes a target only after the environment has checked it at the granularity at which it is used: a standalone rendering and frame review of the answer in Stage 1, the reply's own feedback in Stage 2, and a replay of the repair in Stage 3. Verification means that a reply has passed automatic checks, not that it is the best action in its state. Stage 4 has no targets, and its reward is computed on the delivered video.
+
+\subsection{Stage 1: Single-Turn SFT}
+\label{sec:s1}
+Learning from tool feedback presupposes that the model can produce a plan and a scene that are worth checking. The first stage teaches these two skills without tool feedback. In this setting, each target is determined by its input alone, so it can be screened in isolation.
+
+A \emph{plan} example maps a brief to the plan file, a \emph{scene} example maps a brief and a given plan to the shared module and the scene files, and a \emph{direct} example writes the plan and the code in one reply. Each example is a single reply with reasoning and one complete \act{write}, and it is trained with the mean negative log-likelihood of the reply. The examples come from the first replies of teacher trajectories and from separately generated teacher answers to the same briefs.
+
+Finding 3 implies that a first reply cannot be trusted merely because its trajectory was delivered. We therefore remove every scene or direct answer whose own rendering fails the technical gate or is flagged by the frame review, and we keep a plan answer only if it is byte-identical to the plan on which a kept scene answer was conditioned. \pending{frame-review coverage of the separately generated answers} The curated set contains \mval{wide.clean.rows} answers for \mval{wide.clean.videos} briefs, namely \mval{wide.clean.plan} plans, \mval{wide.clean.scene} scenes and \mval{wide.clean.direct} direct writes. As a result, a flawed draft that the teacher repaired later does not become a target.
+
+\subsection{Stage 2: Agentic SFT with Step-Level Supervision}
+\label{sec:s2}
+The second stage continues on complete teacher trajectories, where the model sees diagnostics and previews for the first time and learns to act on them. Findings 1 and 2 pose a dilemma here. Failed replies should not be imitated, yet the repairs that follow them should, and a repair is hard to interpret without the failure in view. We resolve the dilemma by separating what the model reads from what it is trained to produce.
+
+Each trajectory forms one causal sequence that contains the brief, every teacher reply, every tool result and every preview image in the original order. Let $m_{it}=1$ if reply $t$ of task $i$ is eligible (Section~\ref{sec:audit}) and $m_{it}=0$ otherwise. With $n_{it}$ the number of tokens in $y_{it}$ and $\ell_{itk}=-\log \pi_\theta(y_{itk}\mid h_{it},y_{it,<k})$ the loss of its $k$-th token, we minimize
+\begin{equation}
+\mathcal{L}_2=\frac{1}{|I|}\sum_{i\in I}
+\frac{\sum_t m_{it}\sum_{k=1}^{n_{it}}\ell_{itk}}{\sum_t m_{it}n_{it}},
+\end{equation}
+where $I$ is the set of training trajectories. The loss averages tokens within a trajectory and then averages trajectories, so that long trajectories do not dominate. A reply with $m_{it}=0$ contributes no loss but remains in the history $h_{it'}$ of every later step $t'$. All calls of a reply share one mask, because removing a single failed call could leave reasoning that refers to an operation that is no longer there. In the example of Figure~\ref{fig:overview}b, the failed write, the repair and the submission receive the masks $(0,1,1)$.
+
+Finding 3 also concerns the end of a trajectory. We therefore remove trajectories whose delivered video fails the frame review, and trajectories in which a flagged first draft would be an eligible target. This leaves \mval{wide.agent.rows} trajectories with \mval{wide.agent.supervised} eligible replies.
+
+Compared with supervising every reply, the mask does not train the model to reproduce a failed reply. Compared with discarding every trajectory that contains a failure, it keeps the eligible replies of these trajectories, including their repairs. Compared with cleaning the history, for example by replacing a failed write with the final source, it keeps each repair next to the failure it fixes, whereas a cleaned history would not even contain the text that the next edit has to match.
+
+\subsection{Stage 3: Correction SFT}
+\label{sec:s3}
+After Stage 2, the student imitates the teacher on the teacher's states. At inference, however, it can reach states that the teacher never visited, where errors can compound \citep{ross2011}. The third stage therefore trains on repairs of the student's own failures.
+
+A correction example is a history that ends in a failed reply with its diagnostics and frames, followed by one repair reply, which alone receives loss. To collect such examples, we run the Stage 2 checkpoint on training briefs and stop each rollout at its first failed reply (Section~\ref{sec:audit}), for instance an edit whose old string matches no text or several places. We save the workspace and the visible history, and ask the teacher for a repair from this state. The repair is admitted only if a replay on a copy of the workspace shows that it applies, that the original failure disappears and that no new failure appears.
+
+We also add repairs that are already present in teacher trajectories: \mval{wide.repair.rows} histories that end in a successful repair of an observed failure, and \mval{wide.repair.visual} flagged first drafts that were fixed before delivery (Finding 3), for which the frames before the revision form the input and the frames after it serve only for verification. These examples lie on teacher states, so the new signal of this stage comes from the student-state repairs. To keep the model from learning to repair indefinitely, we mix the correction examples with ordinary Stage 2 replies and with trajectories that end in a timely \act{finish}. \pending{number of student-state repairs, the mixing ratio, and how the teacher repair histories relate to the immediate recoveries of Section~\ref{sec:audit}}
+
+This stage amounts to one round of dataset aggregation \citep{ross2011} with two differences. The expert labels only failing states, so the data concentrate on the actual failure modes of the student. In addition, every label is executed before use, so a repair that does not work is not used as a target.
+
+\subsection{Stage 4: Reinforcement Learning}
+\label{sec:s4}
+The supervised stages imitate the teacher and cannot directly optimize what is evaluated in the end, namely whether a video is delivered and whether it matches the brief. The last stage therefore optimizes complete rollouts with a reward that is computed on the delivered video.
+
+\paragraph{Rollouts.}
+We reserve \mval{rl.briefs} briefs with \mval{rl.checks} checklist items for this stage. They appear in no supervised stage and are disjoint from the benchmark. For each brief, the policy samples a group of $G$ rollouts at temperature 1 under the evaluation budget of at most \mval{rl.steps} replies and \mval{rl.total} output tokens. The current pool contains briefs of at most \mval{rl.seconds} seconds. \pending{briefs and budget for long videos}
+
+\paragraph{Reward.}
+Rollout $j$ receives
+\begin{equation}
+R_j=d_j\left(\tfrac12+\tfrac14\,C_j+\tfrac14\,P_j\right).
+\end{equation}
+Here $d_j\in\{0,1\}$ indicates delivery: the agent called \act{finish}, the clean build was accepted, and the video decodes, matches the canvas of the task and is neither blank nor static. Any other ending gives $d_j=0$. The constant places every delivered video above every undelivered one. $C_j$ is the share of the task's checklist items that a judge model finds satisfied in sampled frames, where an uncertain item counts as unsatisfied. It is an absolute term that asks whether the video shows what the brief requires. $P_j$ is the win rate of rollout $j$ in blind pairwise comparisons with the other delivered videos of its group, where a tie or the absence of a delivered rival counts one half. It is a relative term that needs no calibrated quality scale, and we weight it equally with $C_j$. The checklist is fixed with the task before any rollout, so nothing the agent writes can change it. A requirement in the agent's own plan, by contrast, can be edited to make it easier to meet (Appendix~\ref{app:legacy}). The reward judge is a different model from the evaluation judge.
+
+\paragraph{Optimization.}
+We compute group-relative advantages \citep{shao2024},
+\begin{equation}
+\hat{A}_j=\frac{R_j-\operatorname{mean}(R_{1:G})}{\operatorname{std}(R_{1:G})+\varepsilon},
+\end{equation}
+and weight every token that the student sampled in rollout $j$ by $\hat{A}_j$ in a clipped policy-gradient objective \citep{ppo} with a KL penalty toward the Stage 3 checkpoint. Tool results serve as context only. The vision encoder stays frozen in this stage, which avoids backpropagating through the images of every rollout and keeps a noisy policy gradient from changing the visual features. Unlike the imitation of a failed teacher reply, this credit compares the student's own rollouts on the same brief, so a rollout that spends replies on failures is reinforced only if it still ends better than the rest of its group. A group whose rewards are all equal, including a group without any delivery, yields no policy-gradient signal. A failed judge call or a crashed environment gives the whole group equal rewards, so that a missing judgment is not mistaken for a bad video. \pending{reward judge and optimizer settings}
+
+\section{Experiments}
+\label{sec:experiments}
+\input{figs/quality}
+\subsection{Experimental Setup}
+\label{sec:setup}
+\paragraph{Benchmark and metrics.}
+The held-out benchmark contains \mval{split.benchmark_400} tasks with \mval{pool.benchmark_checks} checklist items. We evaluate on its \mval{bench.t2v} text-to-video tasks, of which \mval{bench.short} ask for videos of at most 30 seconds and \mval{bench.long} for videos of \mval{bench.longMin} to \mval{bench.longMax} seconds. The remaining \mval{bench.assets} tasks take an image or a reference video as input and are outside the scope of this work. \pending{checklist items of the evaluated tasks} Benchmark tasks are separated from all training and validation briefs by source group, i.e., briefs derived from the same source stay on one side. Earlier experiment records exist for \mval{seen} benchmark tasks, which we report separately (Appendix~\ref{app:audit}). Every system generates one video per task, and all student checkpoints run in the same agent loop under the budget of Section~\ref{sec:s4}. The evaluation judge is a fixed multimodal model. It reads frames sampled uniformly from the video (two per second, with at least 8 frames and at most 16 for videos of up to 30 seconds or 32 for longer videos), decides every checklist item, and scores five quality dimensions (adherence, layout, design, motion and coherence) from 1 to 5. We report four metrics: \emph{Valid}, the share of tasks whose video decodes, matches the canvas and duration, and is neither blank nor static; \emph{Checks}, the share of all checklist items that hold, which is our main metric; \emph{Task}, the share of tasks with every item satisfied; and \emph{Quality}, the mean quality score. A task without a valid video stays in the denominator, with all its checklist items counted as failed and a quality score of 1. We report Checks separately for short and long videos, together with 95\% task-bootstrap intervals. The \mval{wide.val} validation trajectories serve development only. \pending{evaluated benchmark subsets and the models used as frame reviewer, reward judge and evaluation judge}
+
+\paragraph{Baselines.}
+We are not aware of a released open-weight agent for this kind of project, so we compare training recipes under one harness. Besides the base model, we train two variants of the conventional distillation recipe on the same teacher trajectories. \emph{Trajectory SFT} supervises every reply of every delivered trajectory, which corresponds to labeling steps by the final outcome. \emph{Failure-free SFT} applies the stricter filter and keeps only the trajectories without a failed reply. We also report the teacher as a reference. \pending{baseline runs}
+
+\paragraph{Implementation details.}
+The student is Qwen3.5-9B. Stage 4 runs GRPO in verl \citep{sheng2024} with $G=\mval{rl.group}$ rollouts for each of \mval{rl.perStep} briefs per update. \pending{framework, learning rate, epochs, batch size, context cap and hardware for each stage; Appendix~\ref{app:training}}
+
+\input{figs/main}
+
+\subsection{Comparison with Baselines}
+Table~\ref{tab:main} compares the baselines, the teacher and the checkpoint after each stage, and Figure~\ref{fig:quality} shows frames from the same briefs after successive stages. \pending{results and discussion}
+
+\paragraph{Process analysis.}
+A final score does not explain why a trajectory failed. Appendix~\ref{app:more} therefore sorts every benchmark trajectory by how it ended (Figure~\ref{fig:ends}) and reports the process measures that the stages are designed to move (Table~\ref{tab:process}): the pass rate of the first draft for Stage 1, the recovery rate after a failed reply for Stage 3, and delivery at a fixed budget for Stage 4. Figure~\ref{fig:faults} additionally shows the classes of student failures before and after Stage 3. \pending{results}
+
+\input{figs/ablation}
+
+\subsection{Ablation Studies}
+\label{sec:ablation}
+Table~\ref{tab:ablation} examines the core design choices. For agentic SFT, we compare the step-level mask with supervising every reply and with discarding the trajectories that contain a failed reply, under the same initialization and the same number of supervised tokens. We also remove Stage 1. For correction SFT, we compare repairs of student states with an equal number of the teacher's own repairs. For reinforcement learning, we compare the full reward with delivery alone and with the preference term removed. Figure~\ref{fig:rl} in Appendix~\ref{app:more} follows the reward and the checklist share over training. \pending{results}
+
+\section{Conclusion}
+We presented MotionTaste, which post-trains a 9B open multimodal model into a code-based video agent in four stages. Its starting point is an analysis of delivered teacher trajectories, in which the final outcome turns out not to certify the steps that led to it. The framework therefore supervises only what the environment has verified, first on the teacher's states and then on the student's own, before it optimizes delivered videos directly. \pending{closing statement on results} Briefs that are conditioned on images or reference videos are left for future work.
+
+\section*{Limitations}
+\paragraph{Scope.}
+Our study covers one rendering framework, one teacher, one student family and text-to-video briefs without external assets. The step-level statistics come from the short-video collection. Because the collection keeps only delivered teacher trajectories, the failure rates that we report describe delivered trajectories and need not hold for unselected attempts. All validation briefs are English, and although the split is made by brief and source, briefs with similar meaning but different wording could still fall on both sides. \pending{limitations of the full fine-tuning results}
+
+\paragraph{Automatic feedback and judges.}
+The step labels rely on the environment's checks. A type error is a concrete execution problem, but a layout warning depends on sampling times, thresholds and browser measurements, and an interim failure can be a reasonable way to probe an unfamiliar environment. The frame review, the reward and the reported metrics all rely on multimodal models that read sampled frames. Such a model can miss errors against the brief, it judges motion from still frames, and it does not verify the facts shown in charts and explanations. We have not yet validated the judges against human ratings of prompt coverage and visual quality, nor measured the precision of the gate. The illustrated cases were selected for interpretability.
+
+\section*{Ethical Considerations}
+Our study uses model outputs and task metadata. A dataset label that indicates open use does not settle the rights to every brief or teacher output, so individual licenses, model terms and the handling of proprietary or personal information must be reviewed before any release. We report aggregate counts and selected briefs and frames, and the manuscript package contains no reasoning traces, credentials or machine identifiers. Rendering for data collection, training and evaluation executes model-generated code in a development harness that is not a security sandbox. Any execution of untrusted code should use isolated workers without credentials.
+
+% The ACL template asks that acknowledgments be left out of the version submitted for review.
+% Restore this section for the camera-ready version. AI assistance is declared in the ARR checklist.
+% \section*{Acknowledgments}
+% We used generative AI to write analysis code, draft and translate the text, and format the manuscript. The two language versions use the same evidence snapshot. The teacher and the evaluated models are described in the experimental sections.
+
+\bibliography{custom}
+\appendix
+% Appendix columns may end short; stretching the paragraph gaps to fill them looks worse.
+\raggedbottom
+% Keep appendix floats out of the column that still holds the references.
+\suppressfloats[t]
+\section{Earlier Three-Tool Collections}
+\label{app:legacy}
+Before the four-tool collection we recorded two smaller ones with \act{write}, \act{edit} and \act{finish} only. The audit in this appendix first exposed the problem that the step-level mask addresses.
+
+\input{figs/flow}
+\paragraph{Collections and splits.}
+The task catalog contains \mval{pool.tasks} entries. The two collections use the same \mval{checks.workspaces} prompts from the supervised training partition. There are \mval{mode.T2V} text-only and \mval{mode.I2V} image-conditioned briefs. Durations range from \mval{duration.min} to \mval{duration.max} seconds with median \mval{duration.median}. The compact history can retain up to \mval{teacher.history_steps} recent decisions.
+
+We call the earlier collection \emph{Archive} and the later one \emph{Short}. Short adds instructions to keep planning and implementation reasoning focused and to spend less on repairs and submission. These are prompt suggestions. The provider can change the model behind an alias, and the harness and packing procedures also changed between collections. The comparison does not isolate reasoning length.
+
+We hold out the same \mval{holdout} task identities before splitting trajectories into rows. Archive contains \mval{old.train.tasks} training tasks and \mval{old.val.tasks} validation tasks after its historical filters. Short requires a finished, technically accepted video. Its \mval{train.tasks} training and \mval{val.tasks} validation trajectories contribute \mval{checks.rows} rows in total (Table~\ref{tab:flow}). The validation groups overlap, so the two collections cannot be treated as independent replications.
+
+\paragraph{Replay checks.}
+We start empty and replay source changes in memory. We hash the sorted mapping from path to contents after each committed operation. All \mval{checks.matched_state} available Short state hashes and all \mval{checks.workspaces} terminal workspaces agree. We match every executed target to the logged reply, check that retained historical actions occur in the same order, and verify the \mval{checks.frames} preview image references. We reconstruct the Qwen training prefix and target for every packed row. All \mval{checks.rows} rows agree in text, image order, tool type and label counts. Separately, all \mval{checks.mp4} distinct videos decode through their expected \mval{checks.decoded_frames} frames in aggregate.
+
+Archive lacks per-write hashes. We reconstruct \mval{legacy.replayed_writes} writes and match \mval{legacy.final_sources} final workspaces. For its packed rows we verify the current answer against the decision and the image files against their manifest. Earlier packing reconstructed parts of the history, so we make no claim of exact historical input equivalence for Archive.
+
+\input{figs/gates}
+
+\paragraph{How failures entered the target set.}
+Of \mval{batch.train_steps} decisions in the accepted Short training trajectories, the original packer skipped \mval{skipped.empty_thinking} without reasoning and \mval{skipped.failed_action} for execution errors or repeated actions. It checked whether the result began with an error marker. A file-changing tool can first report \act{Saved} and then give a failed diagnostic on the next line. These decisions survived the original filter, even when a subsequent model action repaired them.
+
+Table~\ref{tab:gates} shows that \mval{train.failed} rows failed a check, including \mval{screen.ts_diagnostic} with a TypeScript diagnostic, and \mval{train.reject} received a rejected preview. This affects \mval{bad.tasks} of \mval{train.tasks} training tasks (\pc{taskRate}) and \mval{bad.rows} of \mval{train.rows} rows (\pc{failedRate}), or \pc{tokenRate} of supervised tokens. Their \mval{bad.target_tokens} labels comprise \mval{bad.supervised_cot} reasoning-prefix tokens and \mval{badAction} subsequent tokens. Archive has \mval{old.train.failed} failed checks and \mval{old.train.reject} rejected previews, a lower bound of \pc{oldBadRate} of its rows. We leave \mval{oldUnknown} truncated diagnostics unclassified.
+
+\input{figs/repair}
+\paragraph{A recovery in the record.}
+In Figure~\ref{fig:repair}, the first decision writes the plan and both code modules. A text probe flags overlap between the complete title and its three-letter prefix. The following edit changes both the title implementation and the logo geometry. Its preview passes and the next action submits. Both earlier decisions are supervised in the original pack. Removing the write as a target need not remove the write or its diagnostic from the input to the edit.
+
+\input{figs/filter}
+
+\paragraph{What filtering removes.}
+An \emph{immediate recovery} is an immediate successor of a failed check or rejected preview, with the preceding diagnostic visible in its input and a passed preview after execution. We simulate two choices using the same packed rows (Table~\ref{tab:filter}). Dropping any task with an explicit failure removes \mval{affected.rows} decisions. Of the \mval{lost} additional decisions beyond the failures, \mval{lostNonflagged} were partial, preview-passing or submitted. All \mval{teacher-repair.rows} immediate recoveries disappear. Dropping only the failing decisions keeps \mval{policy.drop_failed.rows} rows, including these recoveries. A further \mval{follow.partial} retained successors saw the diagnostic and passed an intermediate check but still lacked files.
+
+\paragraph{A conservative review queue.}
+We then defer warnings, isolate training tasks sharing a source tag with validation or a supplied image with the global holdouts, and flag remaining reasoning bodies longer than \mval{threshold} tokens for review. This last threshold is a post hoc workload heuristic. No response is shortened. The resulting \mval{mask.core.rows} candidates retain \pc{coreRate} of the original target tokens. All decisions survive on just \mval{complete} trajectories. This set would have a different role distribution, retaining \mval{role.segment.core} of \mval{role.segment.total} segment implementations (\pc{segRate}) but \mval{role.finish.core} of \mval{role.finish.total} submissions (\pc{finishRate}). Among segment implementations alone, \mval{role.segment.review} deferred warnings merit visual inspection. A blanket length or warning filter may reduce exactly the supervision needed to learn scene construction.
+
+\paragraph{What a warning can miss.}
+In \mval{review.segment_brief_warnings} of the \mval{role.segment.review} deferred segment decisions, the saved diagnostic mentions insufficient reading time. We match the final plan to layout measurements by segment, shot and string. For the duration check, the gate requires at least \mval{checkMinimum} samples and allows a readable interval as short as \pc{checkRate} of the planned minimum. Among the \mval{final.accept} accepted videos, \mval{reading.below_nominal_movies} have at least one estimate below the nominal minimum (\mval{reading.below_nominal_items} of \mval{reading.items} measured items). These estimates are rounded and depend on sampling. Moreover, the agent itself can edit the plan. In \mval{lowered} training decisions it reduces at least one minimum for the same text in the same shot. Of these, \mval{loweredCore} survive the conservative filter. These revisions warrant checking against the original brief. A shorter target can also reflect a legitimate change in timing.
+
+\section{Audit and Reproduction Details}
+\label{app:audit}
+\paragraph{Linking evidence.}
+We check task IDs and split assignments against all derived views. For exact matching we normalize Unicode, case and whitespace and include visual inputs. We group linked source identifiers, task IDs and reference videos into connected components. The frozen task holdout precedes row selection.
+
+Identical image bytes connect \mval{assetGroups} groups across trainable and protected partitions. In Short, \mval{mask.asset.tasks} training task shares a decorative pattern with a test task. No image snapshot names overlap between its training and validation packs. Archive shares an interface image across the split. Of \mval{common} common validation tasks, two share a source tag with training tasks and one shares that image. Excluding these yields \mval{unshared} tasks for sensitivity analysis. Historical training splits stay fixed.
+
+We find experiment records for \mval{seen} benchmark tasks, including four prompts used during development. A further task awaits adjudication. These tasks are reported separately from the remaining benchmark.
+
+\paragraph{Target construction.}
+For Short we strip past reasoning, render the chat template with tools, and verify that the generation prompt prefixes the full rendering. The suffix includes current reasoning, its closing delimiter and calls. We align images in order and retokenize across the boundary. The \mval{train.thought_tokens} tokens of standalone reasoning correspond to \mval{train.supervised_cot} prefix labels (\pc{shareThought} of all labels). This share measures exposure. Training averages per-example losses within each update.
+
+\paragraph{A compact audit procedure.}
+Traverse replies in order, charging malformed attempts but skipping their execution. Check calls against the input record, replay committed changes and classify the feedback. Join by task and original step, then retrieve scores by packed index. In Archive, index plus one differs from the executed step for \mval{old.train.nonconsecutive_index} training rows and \mval{old.val.nonconsecutive_index} validation rows. A positional join would mislabel them.
+
+\input{figs/roles}
+
+\paragraph{Reconstructing revisions.}
+To tie a reply to the revision it produced, we reconstruct the project files. For task $i$ and step $t$, let $s_{it}$ denote the files before the reply. We compute
+\begin{equation}
+s_{i,t+1}=F(s_{it},a_{it},o_{it}),
+\end{equation}
+where $F$ applies an acknowledged write or edit even if the following check fails, and leaves the files unchanged if an edit batch is rejected. The distinction matters because a failed build may contain precisely the code that the next reply repairs. Appendix~\ref{app:legacy} reports replay checks of this reconstruction on the earlier collection.
+
+\paragraph{Selection and supervision.}
+A binary mask $m_{it}$ weights the current target loss. Even if $m_{i,t-1}=0$, the prompt retains the resulting state. Future code never enters earlier prompts. We separate \mval{mask.source.rows} source-related rows and \mval{mask.asset.rows} image-related rows, then failures and warnings. This leaves \mval{mask.long.rows} of \mval{longRaw} long responses for length review. Table~\ref{tab:roles} counts joint plan and file writes as plan plus code, and edit-only decisions as edits.
+
+In the earlier collection, only \mval{single-turn.rows} core targets are first decisions without a format retry. Of these, \mval{single-turn.plan_only} are plans alone. This shortage motivated the separately generated teacher answers of Stage 1.
+
+\section{Training and Evaluation Details}
+\label{app:training}
+\paragraph{Full fine-tuning.}
+\pending{configuration of the four full fine-tuning stages}
+
+\paragraph{One sequence format.}
+Stages 2 to 4 and inference render the brief, replies, tool results and images through the same chat template. On a replayed teacher trajectory, the token sequence built during a rollout is identical to its SFT encoding, so Stages 3 and 4 never encounter a format that Stage 2 did not train. Every training example collected so far was re-encoded with the student's processor to confirm that its text, images and labels fit a \mval{wide.context}-token context. Rollouts in Stage 4 and in evaluation allow \mval{rl.reply} tokens per reply in a \mval{rl.context}-token context.
+
+\paragraph{Human evaluation.}
+\pending{protocol and results} We plan to sample paired deliveries by duration and category, blind system identities and randomize display order. Raters assess wording, timing and readability against the original brief and may declare ties. We will report rater agreement and disagreements with the automatic judge.
+
+\section{On-Demand Inspection}
+\label{app:view}
+The fourth tool, \act{view}, is meant to address edits against stale text. An agent may know how to change a title but have only an obsolete string in its history. An extra screenshot would give little help in locating the exact replacement. Conversely, the source alone can make it difficult to tell whether the title appears too early.
+
+Each \act{view} call consumes one decision and reads one file or frame. Source retrieval prioritizes the region around the last failed substitution or compiler diagnostic. A frame request first looks for an existing check image at the current revision, then renders the requested global frame if necessary. Changing the source changes the lookup key even for the same frame number. A successful read counts only as an observation. In the main collection \mval{wide.views} eligible replies are \act{view} calls.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.49\linewidth]{figs/s3-f45.jpeg}\hfill
+\includegraphics[width=.49\linewidth]{figs/s7-f45.jpeg}
+\caption{\dual{Frame 45 before and after a scripted source edit. The orbiting dot provides a timing reference. These are renderer tests with fixed calls.}{固定动作测试中，源码修改前后的第 45 帧。绕行小球提供时间参照。两幅画面均由真实渲染器生成。}}
+\label{fig:view}
+\end{figure}
+\paragraph{Revision consistency test.}
+We exercised the renderer with eight scripted actions. The first write returned frames 8 and 82 automatically. Frame 52 was available from the check record. Frame 45 required a render and a repeated request returned identical bytes. We then read the scene source and changed the main sphere from mint to pink. Requesting frame 45 again showed the updated color with the satellite in the same position (Figure~\ref{fig:view}). The submitted 90-frame video passed the technical checks. The script supplies the calls, so this test establishes revision handling while leaving the choice of when to inspect a frame open.
+
+\section{Additional Analyses and Examples}
+\label{app:more}
+\input{figs/stages}
+\input{figs/drafts}
+\input{figs/draft-image}
+\input{figs/process}
+\input{figs/ends}
+\input{figs/replyroles}
+\input{figs/late}
+\input{figs/gallery}
+\paragraph{Replies by role.}
+Figure~\ref{fig:replyroles} splits the teacher replies of Section~\ref{sec:audit} into plan writes, scene writes, edits, \act{view} calls and submissions. The earlier collection of \mval{checks.workspaces} prompts, in which all \mval{checks.matched_state} recorded state hashes agree with the reconstruction, is described in Appendix~\ref{app:legacy}. \pending{figure and discussion}
+
+\paragraph{Process measures.}
+Figure~\ref{fig:ends} sorts every benchmark trajectory by how it ended: with a delivered video, with a \act{finish} that the gate did not accept, out of replies, out of tokens, or on a malformed reply. Table~\ref{tab:process} complements it with whether the first scene write passed its preview, how often the reply after a failed reply repaired it, and what a delivered video cost in replies and output tokens. The curated single-turn set of Stage 1 has \mval{wide.clean.targets} supervised tokens. \pending{results}
+
+\paragraph{Student failures.}
+Figure~\ref{fig:faults} counts the first failed reply of the student by class before and after correction SFT. \pending{results}
+
+\paragraph{More examples.}
+Figure~\ref{fig:gallery} shows further videos from the final checkpoint, failures included. \pending{selection rule}
+\end{document}

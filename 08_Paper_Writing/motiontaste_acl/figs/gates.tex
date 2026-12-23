@@ -1,0 +1,19 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\dual{Step result}{当步反馈}&\hdrtasks&\hdrrows&\dual{Labels}{监督词元}\\
+\midrule
+\rowgate{\dual{Incomplete}{待补文件}}{partial}
+\rowgate{\dual{Check failed}{检查失败}}{failed}
+\rowgate{\dual{Preview rejected}{预览拒收}}{reject}
+\rowgate{\dual{Review requested}{待复核}}{review}
+\rowgate{\dual{Preview passed}{预览通过}}{accept}
+\rowgate{\dual{Submitted}{提交}}{finish}
+\midrule
+\dual{All}{全部}&\mval{train.tasks}&\mval{train.rows}&\mval{train.target_tokens}\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{Immediate outcomes of the Short training targets. Each decision appears once. A task can reach several outcomes. Labels include current reasoning and the subsequent action suffix.}{短思考原训练目标的即时结果。每个决策只归一类，同一题可有多种结果。监督词元含当步推理与其后的动作。}}
+\label{tab:gates}
+\end{table}

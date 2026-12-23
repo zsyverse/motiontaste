@@ -1,0 +1,14 @@
+\begin{table}[ht]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\dual{Target}{目标} & \basenameMT & LoRA & \dual{Decrease}{下降}\\
+\midrule
+\dual{All}{整体} & \mval{pilot.all.base} & \mval{pilot.all.lora} & \pc{pilot.all.pct}\\
+\dual{Reasoning}{思考} & \mval{pilot.reason.base} & \mval{pilot.reason.lora} & \pc{pilot.reason.pct}\\
+\dual{After reasoning}{思考后} & \mval{pilot.action.base} & \mval{pilot.action.lora} & \pc{pilot.action.pct}\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{Four-tool pilot. Token-weighted NLL under teacher forcing. Text and tool calls follow the reasoning span.}{四工具试验。给定教师历史，报告按词元加权的负对数似然。思考后部分含文字和工具调用。}}
+\label{tab:pilot}
+\end{table}

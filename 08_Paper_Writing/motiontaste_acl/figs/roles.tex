@@ -1,0 +1,17 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\dual{Role}{功能}&\dual{All}{原始}&\dual{Fail}{失败}&\dual{Rev.}{复核}&\dual{Long}{过长}&\dual{Core}{常规}\\
+\midrule
+\rowrole{\dual{Plan}{纯规划}}{plan_only}
+\rowrole{\dual{Plan + code}{规划加代码}}{plan_with_code}
+\rowrole{\dual{Shared}{共享代码}}{shared}
+\rowrole{\dual{Segment}{片段实现}}{segment}
+\rowrole{\dual{Edit}{精确编辑}}{repair}
+\rowrole{\dual{Finish}{提交}}{finish}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Role shift in Short. Source and image isolation remove \mval{mask.source.rows} and \mval{mask.asset.rows} rows before the last four columns are assigned. Long counts only the residual length flags.}{短思考批次的角色分布变化。分配后四列前，已分别隔离 \mval{mask.source.rows} 行同源样本和 \mval{mask.asset.rows} 行共图样本。过长列只计其余样本中的长度标记。}}
+\label{tab:roles}
+\end{table}

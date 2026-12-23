@@ -1,0 +1,19 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrl@{}}
+\toprule
+\dual{Teacher reply}{教师回复}&\dual{Count}{数量}&\dual{Role}{用途}\\
+\midrule
+\dual{Eligible}{可监督}&\mval{wide.supervised}&\dual{loss}{计入损失}\\
+\dual{Failed check}{检查失败}&\mval{wide.failed}&\dual{context}{仅作上下文}\\
+\dual{Rejected preview}{预览被拒}&\mval{wide.reject}&\dual{context}{仅作上下文}\\
+\dual{Tool error}{工具报错}&\mval{wide.toolError}&\dual{context}{仅作上下文}\\
+\dual{Review requested}{要求复核}&\mval{wide.review}&\dual{context}{仅作上下文}\\
+\dual{No or over-long reasoning}{缺少思考或思考过长}&\mval{wide.unusable}&\dual{context}{仅作上下文}\\
+\midrule
+\dual{All replies}{全部回复}&\mval{wide.replies}&\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{Step labels of the replies in \mval{wide.train} delivered teacher trajectories. Every reply stays in the history, and only eligible replies can receive loss. Stage 2 trains on the eligible replies of the \mval{wide.agent.rows} trajectories that remain after the frame review.}{\mval{wide.train} 条交片的教师轨迹中各次回复的按步标签。所有回复都保留在历史中，只有可监督的回复才可能计入损失。阶段 2 在抽帧复查后余下的 \mval{wide.agent.rows} 条轨迹的可监督回复上训练。}}
+\label{tab:steps}
+\end{table}

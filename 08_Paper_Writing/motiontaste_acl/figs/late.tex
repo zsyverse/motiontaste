@@ -1,0 +1,37 @@
+% Two single-column figures set side by side, so that the last float page fills both columns.
+\begin{figure*}[t]
+\begin{minipage}[t]{\columnwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,every node/.append style={text=mtInk}]
+\foreach \y/\l in {2.05/{\dual{edit matches nothing}{编辑找不到旧文本}},1.60/{\dual{edit matches several}{编辑命中多处}},1.15/{\dual{failed check}{检查失败}},0.70/{\dual{rejected preview}{预览被拒}},0.25/{\dual{reply cut off}{回复被截断}}}{
+  \node[anchor=east] at (2.75,\y) {\l};
+  \draw[slot] (2.85,\y) rectangle (7.45,\y+.15);
+  \draw[slot] (2.85,\y-.15) rectangle (7.45,\y);
+}
+\draw[axis] (2.85,2.35)--(2.85,-.05)--(7.45,-.05);
+\node[anchor=north] at (5.15,-.1) {\dual{first failed replies per 100 briefs}{每 100 个需求的首次失败回复}};
+\node[phtag] at (5.15,1.15) {\phname};
+\foreach \x/\c/\l in {2.85/mtInk!35/{\dual{after Stage 2}{阶段 2 之后}},5.3/mtTeal/{\dual{after Stage 3}{阶段 3 之后}}}{
+  \node[key,fill=\c] at (\x,-.74) {};
+  \node[anchor=west,inner sep=0pt] at (\x+.36,-.74) {\l};
+}
+\end{tikzpicture}
+\caption{\dual{The student's first failed reply by class, before and after correction SFT, on development briefs. \pending{counts from the Stage 2 and Stage 3 rollouts}}{学生在开发题上的首次失败回复按类别的分布，纠错 SFT 前后对比。\pending{用阶段 2 和阶段 3 权重的执行记录统计}}}
+\label{fig:faults}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,every node/.append style={text=mtInk}]
+\foreach \o/\t in {0.45/{\dual{reward $R$ and delivery rate}{奖励 $R$ 与交片率}},4.35/{\dual{checklist share $C$}{核对项比例 $C$}}}{
+  \draw[slot] (\o,0) rectangle +(3.1,2.1);
+  \draw[axis] (\o,2.1)--(\o,0)--+(3.1,0);
+  \foreach \k in {0,.5,1}{\draw[axis] (\o,2.1*\k)--+(-.07,0);\node[anchor=east,inner sep=2pt] at (\o-.07,2.1*\k) {\k};}
+  \node[anchor=south] at (\o+1.55,2.12) {\t};
+  \node[anchor=north] at (\o+1.55,-.08) {\dual{policy updates}{策略更新次数}};
+  \node[phtag] at (\o+1.55,1.05) {\phname};
+}
+\end{tikzpicture}
+\caption{\dual{Stage 4 training. Left: mean reward and the share of delivered rollouts. Right: checklist share $C$ of delivered rollouts on the training briefs and on a fixed set of development briefs. The preference term averages one half within every group by construction, so it is not plotted. \pending{curves from the RL training log}}{阶段 4 的训练过程。左：平均奖励和交片的采样占比。右：已交片采样在训练需求上的核对项比例 $C$，以及一组固定开发题上的 $C$。按定义，偏好项的组内平均恒为一半，所以不画。\pending{用 RL 训练日志画曲线}}}
+\label{fig:rl}
+\end{minipage}
+\end{figure*}

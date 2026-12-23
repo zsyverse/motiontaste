@@ -1,0 +1,14 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\dual{Policy}{模型}&\dual{Edits}{编辑}&\dual{Saved}{生效}&\dual{Errors}{工具错误}&\dual{Output}{输出词元}\\
+\midrule
+\rowedit{\basenameMT}{base}
+\rowedit{\fitname}{archive}
+\rowedit{\shortname}{short}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Resource use and edit outcomes across the same four tasks. Errors cover all tools, including writes. Output tokens include malformed responses and reasoning. A saved edit can still fail its next check.}{同一组四题上的消耗与编辑结果。错误统计所有工具，包括写入。输出词元包含格式错误的回复和思考。编辑成功写入后仍可能未通过检查。}}
+\label{tab:edits}
+\end{table}

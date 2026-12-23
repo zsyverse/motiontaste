@@ -1,0 +1,64 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\scriptsize,
+ every node/.style={inner sep=0pt,text=mtInk},
+ head/.style={font=\scriptsize\bfseries,anchor=west},
+ key/.style={minimum width=2.4mm,minimum height=2.4mm},
+ lab/.style={anchor=west}]
+\useasboundingbox (0,0) rectangle (77,48.8);
+% (a) labels of all replies
+\pgfmathsetmacro\xa{\rawval{wide.supervised}/\rawval{wide.replies}*77}
+\pgfmathsetmacro\xb{\xa+\rawval{wide.failed}/\rawval{wide.replies}*77}
+\pgfmathsetmacro\xc{\xb+\rawval{wide.reject}/\rawval{wide.replies}*77}
+\pgfmathsetmacro\xd{\xc+\rawval{wide.toolError}/\rawval{wide.replies}*77}
+\pgfmathsetmacro\xe{\xd+\rawval{wide.review}/\rawval{wide.replies}*77}
+\node[head] at (0,1.5) {\dual{(a) Step labels of \mval{wide.replies} teacher replies}{(a) \mval{wide.replies} 次教师回复的按步标签}};
+\node[anchor=east] at (77,1.5) {\dual{failed: \mval{wide.explicit} (\pc{wide.explicitRate})}{失败：\mval{wide.explicit}（\pc{wide.explicitRate}）}};
+\draw[mtInk!80,line width=.4pt] (\xa,4.3)--(\xa,3.5)--(\xd,3.5)--(\xd,4.3);
+\fill[mtTeal] (0,4.8) rectangle (\xa,9.2);
+\fill[mtWarm] (\xa,4.8) rectangle (\xb,9.2);
+\fill[mtWarm!62] (\xb,4.8) rectangle (\xc,9.2);
+\fill[mtWarm!32] (\xc,4.8) rectangle (\xd,9.2);
+\fill[pattern=north east lines,pattern color=mtInk!75] (\xd,4.8) rectangle (\xe,9.2);\draw[mtInk!60,line width=.3pt] (\xd,4.8) rectangle (\xe,9.2);
+\fill[pattern=dots,pattern color=mtInk!75] (\xe,4.8) rectangle (77,9.2);\draw[mtInk!60,line width=.3pt] (\xe,4.8) rectangle (77,9.2);
+\foreach \x in {\xa,\xb,\xc,\xd,\xe}{\draw[white,line width=.3pt] (\x,4.8)--(\x,9.2);}
+\node[text=white,font=\scriptsize\bfseries] at (\xa/2,7) {\dual{eligible: \mval{wide.supervised}}{可监督：\mval{wide.supervised}}};
+\foreach \x/\y/\c/\t in {
+ 0/12.2/{fill=mtWarm}/{\dual{failed check}{检查失败} \mval{wide.failed}},
+ 27/12.2/{fill=mtWarm!62}/{\dual{rejected preview}{预览被拒} \mval{wide.reject}},
+ 57/12.2/{fill=mtWarm!32}/{\dual{tool error}{工具报错} \mval{wide.toolError}},
+ 0/15.6/{pattern=north east lines,pattern color=mtInk!75,draw=mtInk!60,line width=.3pt}/{\dual{review requested}{要求复核} \mval{wide.review}},
+ 27/15.6/{pattern=dots,pattern color=mtInk!75,draw=mtInk!60,line width=.3pt}/{\dual{no or over-long reasoning}{缺少思考或思考过长} \mval{wide.unusable}}}{
+ \expandafter\node\expandafter[\c,key] at (\x+1.2,\y) {};
+ \node[lab] at (\x+3.4,\y) {\t};
+}
+% (b) what a trajectory-level filter keeps
+\pgfmathsetmacro\ka{19+\rawval{wide.kept}/\rawval{wide.supervised}*58}
+\pgfmathsetmacro\kb{19+\rawval{wide.keptRepairs}/\rawval{wide.repairs}*58}
+\node[head] at (0,20.4) {\dual{(b) Discarding trajectories with a failed reply}{(b) 丢弃含失败回复的轨迹之后}};
+\foreach \y/\k/\t/\kept/\gone in {
+ 22.6/\ka/{\dual{all eligible}{全部可监督}}/{\mval{wide.kept}}/{\dual{\mval{wide.lost} removed (\pc{wide.lostRate})}{去掉 \mval{wide.lost}（\pc{wide.lostRate}）}},
+ 27.2/\kb/{\dual{eligible edits}{其中的编辑}}/{\mval{wide.keptRepairs}}/{\dual{\mval{wide.lostRepairs} removed (\pc{wide.lostRepairRate})}{去掉 \mval{wide.lostRepairs}（\pc{wide.lostRepairRate}）}}}{
+ \node[lab] at (0,\y+1.8) {\t};
+ \fill[mtTeal] (19,\y) rectangle (\k,\y+3.6);
+ \fill[mtInk!9] (\k,\y) rectangle (77,\y+3.6);
+ \draw[mtInk!45,densely dashed,line width=.4pt] (\k,\y) rectangle (77,\y+3.6);
+ \node[text=white,font=\scriptsize\bfseries] at ($(19,\y+1.8)!.5!(\k,\y+1.8)$) {\dual{\kept\ kept}{保留 \kept}};
+ \node at ($(\k,\y+1.8)!.5!(77,\y+1.8)$) {\gone};
+}
+% (c) first drafts flagged by the frame review
+\node[head] at (0,34.6) {\dual{(c) First drafts flagged by the frame review}{(c) 被抽帧复查标记的首稿}};
+\draw[mtInk!60,line width=.4pt] (25,36.4)--(25,48.8);
+\foreach \y/\r/\c/\t/\n in {
+ 36.8/wide.draft.flawedRate/mtInk!70/{\dual{all reviewed}{全部复查的}}/wide.draft.total,
+ 40.9/wide.draft.editedRate/mtWarm/{\dual{edited later}{之后被修改的}}/wide.draft.edited,
+ 45.0/wide.draft.sameRate/mtWarm!45/{\dual{unchanged}{未再修改的}}/wide.draft.same}{
+ \pgfmathsetmacro\w{25+\rawval{\r}*1.5}
+ \node[lab] at (0,\y+1.7) {\t\ (\mval{\n})};
+ \fill[\c] (25,\y) rectangle (\w,\y+3.4);
+ \node[lab,font=\scriptsize\bfseries] at (\w+1.2,\y+1.7) {\pc{\r}};
+}
+\end{tikzpicture}
+\caption{\dual{Step-level analysis of \mval{wide.train} delivered teacher trajectories. (a) Only eligible replies can receive loss, and the others stay as context. (b) What remains of the eligible replies, and of the edits among them, after discarding every trajectory with a failed reply. (c) Share of first drafts flagged by the frame review, all of which had passed the technical gate (number of drafts in parentheses).}{对 \mval{wide.train} 条交片教师轨迹的单步分析。(a) 只有可监督的回复才可能计入损失，其余回复留作上下文。(b) 丢弃所有含失败回复的轨迹之后，可监督回复以及其中的编辑回复还剩多少。(c) 被抽帧复查标记的首稿比例，这些首稿都通过了技术检查（括号内是首稿数）。}}
+\label{fig:audit}
+\end{figure}

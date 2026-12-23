@@ -1,0 +1,23 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,every node/.append style={text=mtInk}]
+\foreach \y/\l in {3.30/{\dual{+ Agentic SFT}{+ Agent SFT}},2.30/{\dual{+ Correction SFT}{+ 纠错 SFT}},1.30/{\dual{+ RL (MotionTaste)}{+ RL（MotionTaste）}},0.30/{\dual{Teacher}{教师}}}{
+  \node[anchor=east] at (2.75,\y) {\l};
+  \foreach \k in {0,1,2}{
+    \draw[slot] (3.0+1.75*\k,\y-.45) rectangle +(1.6,0.9);
+    \draw[slot] (9.0+1.75*\k,\y-.45) rectangle +(1.6,0.9);
+  }
+}
+\draw[mtInk!35,line width=.35pt] (1.0,.8)--(14.1,.8);
+\foreach \k/\l in {0/{\dual{early}{前段}},1/{\dual{middle}{中段}},2/{\dual{late}{后段}}}{
+  \node[anchor=south] at (3.8+1.75*\k,3.77) {\l};
+  \node[anchor=south] at (9.8+1.75*\k,3.77) {\l};
+}
+\node[anchor=south,font=\scriptsize\bfseries] at (5.55,4.1) {\dual{Brief A}{需求 A}};
+\node[anchor=south,font=\scriptsize\bfseries] at (11.55,4.1) {\dual{Brief B}{需求 B}};
+\node[phtag] at (5.55,2.3) {\phname};
+\node[phtag] at (11.55,2.3) {\phname};
+\end{tikzpicture}
+\caption{\dual{Frames from two benchmark briefs after successive stages, with the teacher's video for reference. Each row shows three frames of one delivered video at the same times. The briefs are chosen before any output is seen. \pending{frames from the benchmark runs; state the selection rule}}{两道测试需求在各阶段之后的成片画面，教师的成片作参照。每行是同一部成片在相同时刻的三帧。需求在看到任何输出之前选定。\pending{从测试集运行结果取帧，并写明选题规则}}}
+\label{fig:quality}
+\end{figure*}

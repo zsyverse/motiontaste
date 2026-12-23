@@ -1,0 +1,57 @@
+% Language-independent layout, evidence and numerical tables.
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc,patterns}
+\tikzset{slot/.style={draw=mtInk!40,densely dashed,line width=.35pt,fill=mtInk!3},
+ phtag/.style={text=red,font=\scriptsize,align=center,fill=white,draw=red!55,line width=.3pt,rounded corners=1pt,inner sep=1.6pt},
+ axis/.style={draw=mtInk!85,line width=.4pt},
+ key/.style={minimum width=2.6mm,minimum height=1.7mm,inner sep=0pt,anchor=west}}
+\newcommand{\phname}{\dual{placeholder}{占位}}
+\input{generated/metrics.tex}
+\newcommand{\mval}[1]{\ifcsname mt@#1\endcsname\csname mt@#1\endcsname\else\PackageError{MotionTaste}{Unknown evidence key #1}{Check generated/evidence.json}\fi}
+\definecolor{mtInk}{HTML}{23384D}
+\definecolor{mtTeal}{HTML}{12645F}
+\definecolor{mtBlue}{HTML}{305C93}
+\definecolor{mtWarm}{HTML}{B5521B}
+% \rawval{key}: a measured value without thousands separators, for bar lengths.
+\def\mtstrip#1,#2\relax{#1\ifx\\#2\\\else\mtstrip#2\relax\fi}
+\newcommand{\rawval}[1]{\expandafter\expandafter\expandafter\mtstrip\csname mt@#1\endcsname,\relax}
+% Float pages: set the floats from the top instead of spreading them over the page.
+\makeatletter
+\setlength{\@fptop}{0pt}\setlength{\@fpsep}{\textfloatsep}
+\setlength{\@dblfptop}{0pt}\setlength{\@dblfpsep}{\dbltextfloatsep}
+\makeatother
+\newcommand{\dual}[2]{\ifzh #2\else #1\fi}
+\newcommand{\act}[1]{\texttt{#1}}
+\newcommand{\pc}[1]{\mval{#1}\%}
+\newcommand{\pair}[1]{\mval{#1.tasks}/\mval{#1.rows}}
+\newcommand{\losses}[1]{\mval{#1.base}&\mval{#1.archive}&\mval{#1.short}}
+\newcommand{\deltaCI}[1]{\mval{#1.mean} [\mval{#1.low}, \mval{#1.high}]}
+\newcommand{\rowgate}[2]{#1&\mval{result.#2.tasks}&\mval{result.#2.rows}&\mval{result.#2.target_tokens}\\}
+\newcommand{\rowfilter}[2]{#1&\mval{policy.#2.tasks}&\mval{policy.#2.rows}&\mval{stage.#2.segment}&\mval{policy.#2.direct_recoveries}\\}
+\newcommand{\rowlive}[2]{#1&\mval{run.#2.steps}/\mval{run.#2.calls}&\mval{run.#2.wrote_segment}&\mval{run.#2.previewed}&\mval{run.#2.rendered}\\}
+\newcommand{\rowrole}[2]{#1&\mval{role.#2.total}&\mval{role.#2.context}&\mval{role.#2.review}&\mval{role.#2.long}&\mval{role.#2.core}\\}
+\newcommand{\rowedit}[2]{#1&\mval{edit.#2.total}&\mval{edit.#2.saved}&\mval{run.#2.tool_errors}&\mval{run.#2.completion_tokens}\\}
+\newcommand{\crossrow}[3]{#1&\pair{#2.#3}&\losses{#2.#3.all}\\}
+\newcommand{\actionrow}[3]{#1&\pair{#2.#3}&\losses{#2.#3.action}\\}
+\newcommand{\fitrow}[2]{#1&\mval{fit.#2.train_tasks}&\mval{fit.#2.rows}&\mval{fit.#2.labels}&\mval{fit.#2.updates}\\}
+\newcommand{\aprow}[3]{#1&\mval{#2.#3.tasks}&\mval{#2.#3.all.short_minus_base.lower}&\deltaCI{#2.#3.all.short_minus_base}\\}
+\newcommand{\fitname}{\dual{Archive}{旧批次}}
+\newcommand{\shortname}{\dual{Short}{短思考}}
+\newcommand{\basenameMT}{\dual{Base}{基座}}
+\newcommand{\hdrtasks}{\dual{Tasks}{题数}}
+\newcommand{\hdrrows}{\dual{Rows}{行数}}
+\newcommand{\tabstart}{\centering\small\setlength{\tabcolsep}{3pt}}
+\newcommand{\modelhdr}{&\dual{T/R}{题/行}&\basenameMT&\fitname&\shortname\\}
+\newcommand{\captriple}[3]{\begin{minipage}[t]{.315\textwidth}\centering\includegraphics[width=.97\linewidth]{figs/#1.jpeg}\par\small #2\quad #3\end{minipage}}
+\newcommand{\pending}[1]{\textcolor{red}{[\dual{pending}{待补}: #1]}}
+\newcommand{\tbd}{\textcolor{red}{--}}
+\newcommand{\steprow}[2]{#1&\mval{wide.#2}\\}
+\newcommand{\draftrow}[2]{#1&\mval{wide.draft.#2}&\mval{wide.draft.#2Flawed}&\pc{wide.draft.#2Rate}\\}
+\newcommand{\trialrow}[4]{#1&\mval{st.#2.plan}&\mval{st.#2.scene}&\mval{st.#2.all}&#3&#4\\}
+\newcommand{\resultrow}[1]{#1&\tbd&\tbd&\tbd&\tbd\\}
+\newcommand{\mainrow}[1]{#1&\tbd&\tbd&\tbd&\tbd&\tbd&\tbd\\}
+\newcommand{\processrow}[1]{#1&\tbd&\tbd&\tbd&\tbd&\tbd\\}
+\author{Anonymous ACL submission}

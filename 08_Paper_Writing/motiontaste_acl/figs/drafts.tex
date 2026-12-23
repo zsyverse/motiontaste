@@ -1,0 +1,15 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\dual{First scene write}{首次场景写入}&\dual{Count}{数量}&\dual{Flagged}{有问题}&\dual{Share}{占比}\\
+\midrule
+\draftrow{\dual{Delivered unchanged}{原样交片}}{same}
+\draftrow{\dual{Edited before delivery}{交片前改过}}{edited}
+\midrule
+\dual{All}{合计}&\mval{wide.draft.total}&\mval{wide.draft.flawed}&\pc{wide.draft.flawedRate}\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{Frame review of first scene writes taken from technically accepted trajectories. Each write is rendered from its own plan and code.}{对技术验收通过的轨迹里的首次场景写入做抽帧复查。每次写入都用当时的计划和代码单独渲染。}}
+\label{tab:drafts}
+\end{table}

@@ -1,0 +1,19 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,every node/.append style={text=mtInk}]
+\draw[slot] (.7,0) rectangle (7.5,2.1);
+\draw[axis] (.7,2.1)--(.7,0)--(7.5,0);
+\foreach \x/\l in {1.38/{\dual{plan}{计划}},2.74/{\dual{scene write}{写场景}},4.10/\act{edit},5.46/\act{view},6.82/\act{finish}}{
+  \node[anchor=north,inner sep=2pt] at (\x,-.03) {\l};
+  \draw[axis] (\x,0)--(\x,-.05);
+}
+\node[anchor=south,rotate=90] at (.55,1.05) {\dual{replies}{回复数}};
+\node[phtag] at (4.1,1.05) {\phname};
+\foreach \x/\c/\l in {.7/mtTeal/{\dual{eligible}{可监督}},2.4/mtTeal!40/{\dual{eligible after discarding}{丢弃后仍可监督}},5.75/mtWarm!75/{\dual{failed}{失败}}}{
+  \node[key,fill=\c] at (\x,-.64) {};
+  \node[anchor=west,inner sep=0pt] at (\x+.36,-.64) {\l};
+}
+\end{tikzpicture}
+\caption{\dual{Teacher replies by role in the \mval{wide.train} delivered trajectories: eligible replies under the step-level mask, eligible replies that remain after discarding every trajectory with a failed reply, and failed replies. \pending{bars from the collection of Section~\ref{sec:audit}; the data are in hand}}{\mval{wide.train} 条交片轨迹中，教师回复按用途的分布：按步掩码下的可监督回复、丢弃含失败回复的轨迹后剩下的可监督回复，以及失败的回复。\pending{用第~\ref{sec:audit} 节的数据画柱状图，数据已有}}}
+\label{fig:replyroles}
+\end{figure}

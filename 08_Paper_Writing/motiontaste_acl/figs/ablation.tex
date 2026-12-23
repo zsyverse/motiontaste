@@ -1,0 +1,22 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\dual{Variant}{变体}&\dual{Valid}{成片率}&\dual{Checks}{核对项}&\dual{Task}{任务通过}&\dual{Quality}{质量分}\\
+\midrule
+\resultrow{\dual{Agentic SFT, step mask}{Agent：按步掩码}}
+\resultrow{\dual{\quad all replies supervised}{\quad 全部回复都监督}}
+\resultrow{\dual{\quad whole-trajectory rejection}{\quad 整条轨迹删除}}
+\resultrow{\dual{\quad without Stage 1}{\quad 不做阶段 1}}
+\midrule
+\resultrow{\dual{Correction, student states}{纠错：学生现场}}
+\resultrow{\dual{\quad teacher repairs only}{\quad 只用教师自修复}}
+\midrule
+\resultrow{\dual{RL, full reward}{RL：完整奖励}}
+\resultrow{\dual{\quad delivery only}{\quad 只奖励交片}}
+\resultrow{\dual{\quad without preference}{\quad 去掉组内偏好}}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Ablations of the core design choices. Unless a row changes it, the variants of one block share the initialization and the number of supervised tokens. The columns are the first four of Table~\ref{tab:main}. \pending{not yet run}}{核心设计的消融。除该行改动的设置外，同一组内的变体使用相同的初始化和监督词元数。各列含义同表~\ref{tab:main} 的前四列。\pending{尚未运行}}}
+\label{tab:ablation}
+\end{table}

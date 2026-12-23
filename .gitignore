@@ -71,8 +71,9 @@ tensorboard/
 05_Code/workspace/video_pipeline/batch_*/
 05_Code/workspace/video_pipeline/val_t2v_i2v.jsonl
 
-# 论文源文件未投稿，不进本仓库
-08_Paper_Writing/motiontaste_acl/
+# 论文目录里的编译中间文件和历史备份不进仓库
+08_Paper_Writing/motiontaste_acl/.build/
+08_Paper_Writing/motiontaste_acl/archive/
 
 # Server-only full training runs, local credentials and derived samples
 .env

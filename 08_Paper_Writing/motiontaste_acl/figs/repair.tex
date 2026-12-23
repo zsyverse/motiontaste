@@ -1,0 +1,22 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\scriptsize,
+ every node/.style={inner sep=0pt,text=mtInk},
+ badge/.style={rounded corners=1pt,minimum height=3.5mm,inner xsep=1.8pt,anchor=north west},
+ failed/.style={draw=mtWarm,densely dashed,line width=.8pt},
+ fixed/.style={draw=mtTeal,line width=.8pt},
+ failedbadge/.style={badge,draw=mtWarm,densely dashed,fill=white,line width=.6pt},
+ fixedbadge/.style={badge,fill=mtTeal,text=white}]
+\useasboundingbox (0,0) rectangle (77,28.6);
+\foreach \x/\img/\sty/\btxt/\ctxt in {
+ .3/before/failed/{\act{write}\,$\times$}/{\dual{(a) frame 48, rejected}{(a) 第 48 帧，被拒}},
+ 26.3/after/fixed/{\act{edit}}/{\dual{(b) frame 48}{(b) 第 48 帧}},
+ 52.3/later/fixed/{\act{edit}}/{\dual{(c) frame 112}{(c) 第 112 帧}}}{
+ \node[anchor=north west,\sty,inner sep=.4pt] (im) at (\x,0) {\includegraphics[width=24.3mm]{figs/\img.jpeg}};
+ \node[\sty badge] at ([xshift=1mm,yshift=-1mm]im.north west) {\btxt};
+ \node[anchor=north] at ([yshift=-1mm]im.south) {\ctxt};
+}
+\end{tikzpicture}
+\caption{\dual{A delivered trajectory with a failed reply, from the earlier collection described in this appendix. The brief asks for a typewriter effect. (a) The first write shows the complete title on top of its prefix, and the preview is rejected. (b, c) After one edit, the same frame shows only the prefix and a later frame the complete title. Step-level supervision keeps the write as context and trains on the edit and the submission.}{一条含有失败回复的交片轨迹，取自本附录介绍的较早批次。需求要求文字逐字出现。(a) 首次写入把完整标题叠在前缀上，预览被拒。(b, c) 一次编辑之后，同一帧只显示前缀，稍后的一帧显示完整标题。按步监督把这次写入保留为上下文，在编辑和提交上训练。}}
+\label{fig:repair}
+\end{figure}

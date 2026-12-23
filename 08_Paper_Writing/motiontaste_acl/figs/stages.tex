@@ -1,0 +1,15 @@
+\begin{table*}[t]
+\tabstart
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
+\toprule
+\dual{Stage}{阶段}&\dual{History comes from}{历史来自}&\dual{Trained on}{训练目标}&\dual{Verified by}{核验方式}&\dual{Data}{数据}\\
+\midrule
+\dual{1. Single-turn SFT}{1. 单轮 SFT}&\dual{brief, or brief and plan}{需求，或需求加计划}&\dual{one complete write}{一次完整写入}&\dual{own render, frame review}{单独渲染，抽帧复查}&\dual{\mval{wide.clean.rows} answers}{\mval{wide.clean.rows} 条回答}\\
+\dual{2. Agentic SFT}{2. Agent SFT}&\dual{teacher trajectory}{教师轨迹}&\dual{eligible replies}{可监督回复}&\dual{the reply's own feedback}{回复自己得到的反馈}&\dual{\mval{wide.agent.supervised} replies}{\mval{wide.agent.supervised} 次回复}\\
+\dual{3. Correction SFT}{3. 纠错 SFT}&\dual{failing state}{出错现场}&\dual{one repair reply}{一次修复回复}&\dual{replay of the repair}{重放修复}&\dual{\mval{wide.repair.rows} + \mval{wide.repair.visual} teacher, \tbd{} student}{教师 \mval{wide.repair.rows} + \mval{wide.repair.visual} 条，学生 \tbd{} 条}\\
+\dual{4. RL}{4. RL}&\dual{student rollout}{学生自己的执行}&\dual{sampled tokens}{采样词元}&\dual{delivery gate, judge}{交片判定，评委}&\dual{\mval{rl.briefs} briefs $\times$ \mval{rl.group}}{\mval{rl.briefs} 个需求 $\times$ \mval{rl.group}}\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{The four post-training stages. Each stage starts from the previous checkpoint. Stages 1 to 3 update all parameters, and Stage 4 freezes the vision encoder. In Stage 3, the visual repairs are verified by the frame review instead of a replay.}{四个后训练阶段。每个阶段都从上一阶段的权重出发。阶段 1 到 3 更新全部参数，阶段 4 冻结视觉编码器。阶段 3 中针对画面问题的修复由抽帧复查核验，不做重放。}}
+\label{tab:stages}
+\end{table*}

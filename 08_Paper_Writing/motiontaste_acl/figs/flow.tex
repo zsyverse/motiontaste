@@ -1,0 +1,18 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+\dual{Unit in the Short collection}{短思考批次的统计单位} & \dual{Count}{数量}\\
+\midrule
+\dual{Task attempts}{尝试的任务} &\mval{checks.workspaces}\\
+\dual{Model replies / format errors}{回复 / 格式错误} & \mval{checks.calls} / \mval{batch.retries}\\
+\dual{Decisions / tool calls}{执行决策 / 工具调用} & \mval{checks.snapshots} / \mval{batch.tools}\\
+\dual{Submitted videos / no submission}{已提交 / 未交付} &\mval{checks.mp4} / \mval{final.unsubmitted}\\
+\dual{Final pass / pending review}{最终通过 / 待复核} &\mval{final.accept} / \mval{final.review}\\
+\dual{Accepted train / validation tasks}{通过的训练题 / 验证题} &\mval{train.tasks} / \mval{val.tasks}\\
+\dual{Packed train / validation rows}{打包的训练行 / 验证行} &\mval{train.rows} / \mval{val.rows}\\
+\bottomrule
+\end{tabular*}
+\caption{\dual{Counting units. One reply can be malformed, a decision can contain multiple actions, and a submitted video can still require review.}{计数口径。一次回复可能格式无效，一个决策可能有多个动作，提交后的成片也可能需要复核。}}
+\label{tab:flow}
+\end{table}

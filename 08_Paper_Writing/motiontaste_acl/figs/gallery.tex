@@ -1,0 +1,11 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize]
+\foreach \r in {0,1,2}{
+  \foreach \k in {0,...,5}{\draw[slot] (2.61*\k,-1.5*\r) rectangle +(2.5,1.4);}
+}
+\node[phtag] at (7.83,-.8) {\phname};
+\end{tikzpicture}
+\caption{\dual{Further benchmark videos from the final checkpoint, one middle frame each, including failures. \pending{frames from the benchmark runs}}{最终权重在测试集上的更多成片，各取中间一帧，包含失败的例子。\pending{从测试集运行结果取帧}}}
+\label{fig:gallery}
+\end{figure*}

@@ -3,7 +3,7 @@
 # 不带：训练样本（在 Hugging Face）、各批次工作区和成片、任务池本体、node_modules、.env。
 #   用法：bash 05_Code/scripts/sync_from_workspace.sh [工作区路径]
 # 目录对应：<工作区>/X -> 05_Code/workspace/X（结构不变，脚本按相对位置互相找）
-#           <工作区>/reports -> 10_Weekly_Reports/
+#           <工作区>/paper -> 08_Paper_Writing/motiontaste_acl/    <工作区>/reports -> 10_Weekly_Reports/
 set -euo pipefail
 SRC="${1:-$HOME/data}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -82,7 +82,12 @@ for d in "$SRC"/sft_data_*/; do
   rsync "${COMMON[@]}" --include='*.md' --include='*.py' --exclude='*' "$d" "$WS/$(basename "$d")"/
 done
 
-# ---- 周报（论文源文件不进本仓库：未投稿，且填数版里是预估数字）----
+# ---- 论文工作稿（带 out/ 里的 PDF；不收历史备份、编译中间文件和打包文件）----
+rsync -a --prune-empty-dirs --delete --delete-excluded \
+  --exclude='archive/' --exclude='.build/' --exclude='__pycache__/' --exclude='.ruff_cache/' --exclude='.DS_Store' --exclude='*.zip' \
+  "$SRC"/paper/ "$REPO"/08_Paper_Writing/motiontaste_acl/
+
+# ---- 周报 ----
 rsync -a --include='*.md' --exclude='*' "$SRC"/reports/ "$REPO"/10_Weekly_Reports/
 
 echo "同步完成：$SRC -> $REPO"

@@ -1,0 +1,18 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\dual{System}{系统}&\dual{Deliv.}{交片}&\dual{First}{首稿}&\dual{Recov.}{修复}&\dual{Replies}{回复数}&\dual{Tokens}{词元}\\
+\midrule
+\processrow{\dual{Teacher}{教师}}
+\processrow{Qwen3.5-9B}
+\midrule
+\processrow{\dual{+ Single-turn SFT}{+ 单轮 SFT}}
+\processrow{\dual{+ Agentic SFT}{+ Agent SFT}}
+\processrow{\dual{+ Correction SFT}{+ 纠错 SFT}}
+\processrow{\dual{+ RL}{+ RL}}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Process measures on the benchmark trajectories of Table~\ref{tab:main}. Deliv.\ is the share of briefs with a delivered video. First is the share whose first scene write passes its preview. Recov.\ is the share of failed replies repaired by the next reply. Replies and Tokens are means per delivered video. \pending{full fine-tuning runs}}{表~\ref{tab:main} 中同一批测试执行的过程指标。交片是交出成片的需求占比。首稿是首次场景写入即通过预览的占比。修复是失败回复后下一次回复就修好的占比。回复数和词元是每部交片视频的平均值。\pending{全量微调结果}}}
+\label{tab:process}
+\end{table}

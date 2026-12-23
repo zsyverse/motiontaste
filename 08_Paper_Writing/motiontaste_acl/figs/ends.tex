@@ -1,0 +1,25 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,every node/.append style={text=mtInk}]
+\foreach \y/\l in {2.62/{\dual{Teacher}{教师}},2.17/{Qwen3.5-9B},1.60/{\dual{+ Single-turn SFT}{+ 单轮 SFT}},1.15/{\dual{+ Agentic SFT}{+ Agent SFT}},0.70/{\dual{+ Correction SFT}{+ 纠错 SFT}},0.25/{+ RL}}{
+  \node[anchor=east] at (2.35,\y) {\l};
+  \draw[slot] (2.45,\y-.15) rectangle (7.45,\y+.15);
+}
+\draw[mtInk!35,line width=.35pt] (.2,1.885)--(7.45,1.885);
+\draw[axis] (2.45,-.05)--(7.45,-.05);
+\foreach \x/\l in {2.45/0,3.70/25,4.95/50,6.20/75,7.45/100}{\draw[axis] (\x,-.05)--(\x,-.12);\node[anchor=north,inner sep=2pt] at (\x,-.12) {\l};}
+\node[anchor=north] at (4.95,-.42) {\dual{share of benchmark briefs (\%)}{测试需求占比（\%）}};
+\node[phtag] at (4.95,1.15) {\phname};
+\foreach \x/\y/\c/\l in {
+ .2/-1.04/mtTeal/{\dual{delivered}{交片}},
+ 2.0/-1.04/mtWarm!65/{\dual{finish not accepted}{提交未通过}},
+ 5.0/-1.04/mtBlue!75/{\dual{out of replies}{回复次数用尽}},
+ .2/-1.40/mtBlue!30/{\dual{out of tokens}{词元用尽}},
+ 2.0/-1.40/mtInk!35/{\dual{malformed reply}{回复格式错误}}}{
+  \node[key,fill=\c] at (\x,\y) {};
+  \node[anchor=west,inner sep=0pt] at (\x+.36,\y) {\l};
+}
+\end{tikzpicture}
+\caption{\dual{How benchmark trajectories end, for the teacher, the base model and the checkpoint after each stage. Every brief falls into exactly one class. \pending{stacked bars from the benchmark runs}}{教师、基座和各阶段权重的测试执行以什么方式结束。每个需求恰好归入一类。\pending{用测试集运行记录画堆叠条}}}
+\label{fig:ends}
+\end{figure}

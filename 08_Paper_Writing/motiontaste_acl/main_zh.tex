@@ -1,0 +1,328 @@
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+
+% 中文支持：只加载 ctex 的字体和断行，不改 ACL 的版式。
+\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.88]
+\newif\ifzh\zhtrue
+\input{common}
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\renewcommand{\refname}{参考文献}
+\title{MotionTaste：面向代码视频生成的智能体后训练}
+
+\author{匿名投稿}
+\begin{document}
+\maketitle
+\begin{abstract}
+基于代码的视频生成通过为渲染器编写程序来得到视频，文字、时间和版式因此既精确又可编辑。开源的小模型智能体，常见的做法是用以成功告终的教师轨迹做微调得到，也就是把最终结果当作每一步的标签。我们发现，最终结果并不能为其中的各步背书。在 \mval{wide.train} 条交片的教师轨迹中，\pc{wide.explicitRate} 的回复在环境中失败；若丢弃含有这些回复的轨迹，又会去掉未失败的、修改已有代码的回复中的 \pc{wide.lostRepairRate}。本文提出 MotionTaste，分四个阶段对 9B 多模态模型做后训练：在自身渲染经过检查的回答上做单轮监督微调（SFT），在 Agent SFT 中把失败的回复保留为上下文但不计入损失，在学生自身失败上用经重放核验的修复做纠错 SFT，最后用交片优先的奖励做强化学习。
+\pending{四个阶段在测试集上的主要数字}
+\end{abstract}
+
+\section{引言}
+基于代码的视频生成不直接合成像素，而是编写一段由渲染器执行的程序来得到视频 \citep{code2video,compass}。与像素空间的生成模型 \citep{ho2022,cogvideox,wan} 不同，程序可以做到精确控制：文字由排版引擎绘制，时间以帧为单位指定，每个元素都可以再编辑，因此适合动态图形、产品宣传和讲解类视频。程序往往不能一次就渲染出预期的结果，所以生成模型以智能体的方式工作 \citep{yao2023}。给定需求后，它编写计划和场景代码，阅读编译与排版诊断，查看渲染出的画面，并反复修改程序，直到视频通过交付检查。
+
+\input{figs/overview}
+
+要稳定地走完这个循环并不容易。一处类型错误、一次与源码对不上的编辑、一行压住标题的字幕，都会阻止交片，而且很多问题只有在渲染出的画面里才看得见。即使是最强的智能体，从发现缺陷到交出修正后的视频之间也存在落差 \citep{vibevideobench}。开源小模型在成本和本地部署上有优势，本文研究的问题是怎样把这样的模型训练到能够走完这个循环。
+
+要得到能干的小模型智能体，常见的做法是蒸馏更强的教师：记录教师的工具使用轨迹，保留以成功告终的轨迹，用它们微调学生，之后还可以再做强化学习 \citep{fireact,agenttuning,swegym,videocoder}。这一做法把最终结果当作每一步的标签，而我们发现最终结果并不能为各步背书。如果一条轨迹以通过全部技术检查的视频结束，我们称它\emph{交片}。在 \mval{wide.train} 条交片的教师轨迹中，\pc{wide.explicitRate} 的回复检查失败、预览被拒或工具报错，\pc{wide.affectedRate} 的轨迹至少包含一次这样的回复（附录~\ref{app:legacy} 的图~\ref{fig:repair} 是较早批次中的一个例子）。因此，监督全部回复就会把这些失败的回复也当作训练目标。更严格的筛选是丢弃受影响的轨迹，但这样 \mval{wide.repairs} 次编辑回复会去掉 \mval{wide.lostRepairs} 次，而编辑回复示范的正是如何根据反馈修改程序。通过技术检查也不等于画面没有问题：用模型对抽样帧做的复查，在 \mval{wide.draft.total} 个被复查的、通过全部技术检查的首稿中标出了 \mval{wide.draft.flawed} 个。
+
+即使单步标签完全正确，也可能仍然不够，原因有两点。第一，学生可能进入教师从未到过的状态，模仿学习在这些状态上没有任何指导，错误可能不断累积 \citep{ross2011}。第二，模仿优化的是似然，而不是交片。强化学习可以直接优化结果 \citep{shao2024,rlef2025,swerl}，但它需要策略已经有足够高的交片率才能获得学习信号，也需要奖励中对内容的要求由任务确定，而不是由智能体自己写的文件确定。
+
+本文提出 MotionTaste，一个四阶段的后训练框架，通过全量微调把 9B 开源多模态模型训练成基于代码的视频智能体（图~\ref{fig:overview}）。我们的核心思想是：只监督没有在自动检查中失败的回复；同时，训练所处的状态从单轮输入，过渡到教师到过的状态，最后过渡到学生自己到达的状态。具体而言，\emph{单轮 SFT} 首先教模型编写计划和按计划实现场景，只使用自身渲染经过检查的回答。随后，\emph{Agent SFT} 在完整的教师轨迹上继续训练，并采用按步监督：把每次回复与它产生的文件版本所得到的反馈对齐，失败的回复保留在历史中，只有其余回复计入损失，这样每次修复都与它所修正的失败一起被学到。\emph{纠错 SFT} 让学生自己执行任务，在第一次失败的回复处停下，由教师就这个状态给出修复，修复经重放确认有效后才用于训练。最后，\emph{强化学习}优化完整的执行过程，没有交片时奖励为零，交片之后再加上核对项覆盖以及学生自己多次尝试之间的两两偏好。各阶段互为准备：纠错数据采集自当前学生出错的地方，强化学习则从一个已经训练过交片的策略出发。这些组成部分都建立在已有工作之上，即屏蔽错误轮次的损失 \citep{agentrefine}、数据集聚合 \citep{ross2011} 和组内相对策略优化 \citep{shao2024}。本文的贡献在于把它们用到一个对每个版本都渲染并检查的环境中，并给出支撑每个阶段的分析。
+
+本文的研究限于一种设定：时长从几秒到几分钟的文字转视频需求，视频是用 React 场景为一种渲染器编写的动态图形，一个教师和一个 9B 学生。我们在 \mval{bench.t2v} 道留出需求上评测 MotionTaste，其中 \mval{bench.long} 道要求 30 秒以上的视频。\pending{测试集结果和消融的概述}
+
+本文的贡献总结如下。
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item 提出 MotionTaste，一个面向基于代码的视频智能体的四阶段后训练框架，其中没有任何监督目标在自动检查中失败。
+\item 逐步分析了 \mval{wide.train} 条交片的教师轨迹，表明最终结果不能为单步背书：\pc{wide.explicitRate} 的回复是失败的，更严格的轨迹筛选会丢掉大部分编辑回复，基于模型的抽帧复查在被复查的首稿中标出了 \pc{wide.draft.flawedRate}。
+\item 设计了纠错阶段，在学生自身的失败上采集修复，教师的修复经重放才入选；并设计了交片优先、核对项由任务确定的奖励。
+\item \pending{各阶段的测试集结果和第~\ref{sec:experiments} 节的消融}
+\end{itemize}
+我们将公开环境、教师轨迹和测试集。
+
+\section{相关工作}
+\paragraph{基于代码的视频生成。}
+已有工作用程序生成教学动画 \citep{code2video,tea}、标志与动态图形动画 \citep{logomotion,mover}，以及在浏览器中渲染的通用视频 \citep{compass}，它们大多直接提示大型通用模型。与本文更接近的是训练开源模型的方法。ManimTrainer、SimuScene 和 OpusAnimation 微调从文本到代码的生成模型，并加入以视觉奖励驱动的强化学习 \citep{manimtrainer,simuscene,opusanimation}；Video-Coder 用 SFT 和智能体强化学习训练一个交互式智能体，为下游的视频生成模型搭建三维草稿 \citep{videocoder}。据我们所知，这些方法都在整条样本或整条轨迹的层面选择监督数据。本文则为交片轨迹中的每次回复打标签，增加针对学生状态的纠错阶段，并且所处的设定是渲染结果本身就是最终视频。
+
+\paragraph{利用渲染反馈学习视觉代码。}
+UICoder 用编译器和视觉语言模型筛选模型自己生成的界面程序，再做微调 \citep{uicoder}。后续工作把渲染结果的相似度用作强化学习奖励 \citep{rlrf,rrvf}，加入多轮自我修正 \citep{mmrecoder} 或按步奖励 \citep{webgenagent}，并用评委在渲染结果上逐条检查的评分细则代替与参考的相似度 \citep{ruler,prismacoder}。本文的奖励沿用基于细则的做法，并加入交片项和组内偏好项。
+
+\paragraph{用轨迹微调智能体。}
+在更强智能体的轨迹上微调，是构建开源智能体的常见做法 \citep{fireact,agenttuning,agentflan}，软件工程智能体也是如此 \citep{swegym,swesmith,swemaster}，这些轨迹通常按最终是否成功来筛选。失败的轨迹在加上标记 \citep{nat} 或从中挖掘出正确动作 \citep{lan2025} 之后仍然有用；对终端智能体而言，完全不筛选的效果优于只保留成功轨迹 \citep{nemotron}。在更细的粒度上，过程监督为每个推理步骤打标签 \citep{lightman2024}，ATLAS 只在关键步骤上训练 \citep{atlas2025}，AgentRefine 在合成轨迹中屏蔽由校验模型标出的错误轮次的损失 \citep{agentrefine}。本文的损失掩码遵循同样的原则。不同之处在于，本文的单步标签来自真实教师轨迹上的执行反馈，并且我们测量了经成功筛选的轨迹中有多少失败步骤，以及更严格的筛选要付出什么代价。
+
+\paragraph{从学生的状态和结果中学习。}
+DAgger 让专家在学生到达的状态上给出标注，以此解决专家状态与学生状态不一致的问题 \citep{ross2011}。对语言智能体，ETO 把失败的探索与专家轨迹做对比 \citep{song2024}，Agent-R 在模型识别出的第一个错误处接上由树搜索得到的正确轨迹 \citep{agentr}，LEAP 让掌握额外信息的教师纠正学生的执行过程 \citep{leap}。本文的纠错阶段还要求，教师对学生状态的每个修复先在工作区副本里重放，然后才能成为训练目标。最后一个阶段沿用基于执行反馈的强化学习 \citep{rlef2025,swerl,webrl,agentrlvr}，并采用组内相对策略优化 \citep{shao2024,deepseekr1}。由于智能体会利用奖励的漏洞 \citep{evilgenie}，本文奖励中的核对项取自任务，而不取自智能体自己的文件。
+
+\section{任务、环境与教师数据}
+\label{sec:setting}
+\paragraph{任务。}
+一个任务由三部分组成：自然语言写成的需求 $q$，规定分辨率、帧率和时长的画布，以及三到十条能在成片画面上验证的核对项，例如“黑色背景上，银色光线在阶梯状高塔后方呈扇形升起”。核对项在创建任务时与需求一起写成，不给智能体看。我们只在最后一个阶段的奖励和评测中使用它。
+
+\paragraph{环境。}
+智能体以一个小型工程的形式交付视频，其中包括一份结构化计划、一个共享的 TypeScript 模块和若干 React 场景文件，工程由 Remotion 渲染 \citep{remotion}。智能体通过四个工具行动。\act{write} 写入完整文件；\act{edit} 执行一批精确替换，只要有一处旧文本不是恰好出现一次，整批都会取消。\act{view} 读取当前版本的一个源文件或一帧渲染画面，\act{finish} 提交工程。每次写入或编辑之后，\emph{技术检查}会检查计划和文件依赖，对工程做类型检查，渲染预览帧，并测量这些帧里的文本框、不透明度和可见面积。一次回复得到的反馈分为六类：通过；警告；\emph{检查失败}，即结构检查或类型检查没有通过；\emph{预览被拒}，即测量发现文字重叠之类的排版问题；\emph{要求复核}，即测量发现了它无法判定的问题；以及\emph{工具报错}，即调用无法执行。反馈连同预览帧一起返回给智能体。\act{finish} 会触发一次从头构建，并对最终视频做\emph{交片检查}，检查分辨率、时长、能否解码以及画面是否有变化；这一检查接受视频时，轨迹即为交片。技术检查无法判断视频是否呈现了需求要求的内容。这由核对项和\emph{抽帧复查}来承担，后者由一个多模态模型把抽样帧与需求对照。
+
+\paragraph{教师轨迹。}
+一个需求的轨迹是一个序列 $(y_1,o_1,\dots,y_T,o_T)$，其中回复 $y_t$ 由模型的思考和工具调用 $a_t$ 组成，观察 $o_t$ 由针对这些调用返回的反馈 $g_t$ 和预览帧组成。历史 $h_t=(q,y_1,o_1,\dots,y_{t-1},o_{t-1})$ 是智能体在第 $t$ 次回复之前看到的全部内容，策略记为 $\pi_\theta(y_t\mid h_t)$。涉及多条轨迹时加任务下标 $i$。教师是 \act{deepseek-flash}，一个返回思考过程的模型 \citep{deepseek}，调用时使用低思考强度。我们在不需要外部素材的文字转视频需求上采集它的轨迹，并且只保留交片的轨迹。本文的数字来自第一批短视频轨迹，其中有 \mval{wide.train} 条训练轨迹（英文需求 \mval{wide.en} 条，中文需求 \mval{wide.zh} 条），共含 \mval{wide.replies} 次教师回复，另有 \mval{wide.val} 条验证轨迹。数据按需求和来源划分，划分先于任何训练样本的抽取。第二批覆盖 30 秒以上的视频。\pending{长视频批次的数字；在最终数据上重算第~\ref{sec:setting} 节到第~\ref{sec:method} 节的数字}
+
+\section{交片轨迹的按步分析}
+\label{sec:audit}
+我们采集的每条教师轨迹都已交片。在用这些轨迹训练之前，我们先考察其中的每次回复。下面三点发现构成了 MotionTaste 设计的动机。
+
+\input{figs/audit}
+
+\paragraph{单步标签。}
+我们把每次回复与它产生的文件版本以及环境对该版本的反馈 $g_{it}$ 对应起来（重建方法见附录~\ref{app:audit}）。若 $g_{it}$ 是工具报错、检查失败或预览被拒，这次回复就是\emph{失败}的。一次回复包含多个调用时取最严重的结果，诊断缺失时不推断为通过。一次回复如果没有失败、没有被要求复核（此时结果尚未确定），并且带有不超过 10,000 词元的思考记录（这是一个经验上限），就是\emph{可监督}的。图~\ref{fig:audit}a 给出了得到的标签。
+
+\paragraph{发现一：交片的轨迹中包含大量失败的回复。}
+在 \mval{wide.replies} 次教师回复中，\mval{wide.explicit} 次（\pc{wide.explicitRate}）是失败的；在 \mval{wide.train} 条轨迹中，\mval{wide.affected} 条（\pc{wide.affectedRate}）至少包含一次失败的回复。其中多数是检查失败。由最终结果得出的标签会把它们全部当作正例。在这些回复上训练是否有害，由第~\ref{sec:ablation} 节的实验检验。
+
+\paragraph{发现二：更严格的筛选会删掉大部分修改。}
+丢弃每条含有失败回复的轨迹，会去掉 \mval{wide.supervised} 次可监督回复中的 \mval{wide.lost} 次（\pc{wide.lostRate}，见图~\ref{fig:audit}b）。\emph{编辑回复}，即根据反馈修改已有文件的可监督回复，在被去掉的部分中占比偏高：\mval{wide.repairs} 次中有 \mval{wide.lostRepairs} 次（\pc{wide.lostRepairRate}）位于受影响的轨迹里。这在预料之中，因为编辑大多发生在失败之后；它说明了更严格的筛选要付出的代价。按定义，全部 \mval{wide.recoveries} 次即时恢复也在其中，它们紧跟在一次失败的回复之后，并得到通过的预览。在较早的一个批次（与本批次并不独立）中，同样的筛选也会去掉全部即时恢复（附录~\ref{app:legacy}）。
+
+\paragraph{发现三：通过技术检查的首稿常被抽帧复查标出。}
+对 \mval{wide.draft.total} 条轨迹，我们用轨迹自己的计划和代码渲染其\emph{首稿}，即首次场景写入，并做抽帧复查。\pending{这些轨迹是怎样选出的} 这些首稿都通过了技术检查，但复查仍标出了其中的 \pc{wide.draft.flawedRate}（图~\ref{fig:audit}c；附录~\ref{app:more} 的表~\ref{tab:drafts}）。教师后来改过的首稿，被标出的比例约为原样交片首稿的三倍（\pc{wide.draft.editedRate} 对 \pc{wide.draft.sameRate}）。在 \mval{wide.draft.editedFlawed} 个被标出且后来改过的首稿中，\mval{wide.draft.repaired} 个在交片时不再被标出，\mval{wide.draft.unrepaired} 个仍被标出（示例见附录~\ref{app:more} 的图~\ref{fig:draft}）。
+
+\paragraph{启示。}
+我们不把失败的回复当作训练目标，但把它保留为其后修复的上下文。这一选择引出阶段 2 的按步监督，并在第~\ref{sec:ablation} 节检验。有问题的首稿是单轮训练不想要的目标，这引出阶段 1 的筛选。同一份首稿与它后来的修正合在一起，又构成一次经过核验的修复，供阶段 3 复用。
+
+\section{MotionTaste}
+\label{sec:method}
+\subsection{总览}
+\label{sec:rules}
+MotionTaste 分四个阶段对 Qwen3.5-9B \citep{qwen35} 做后训练（图~\ref{fig:overview}）。每个阶段都从上一阶段的权重出发，并在训练目标中保留思考过程。阶段 1 到 3 更新全部参数，阶段 4 冻结视觉编码器。阶段 2 到 4 和推理共用同一种序列格式（附录~\ref{app:training}），各阶段的数据见附录~\ref{app:more} 的表~\ref{tab:stages}。各阶段的区别在于历史从哪里来，以及由什么决定哪些回复参与训练。有两条规则贯穿始终。
+
+\paragraph{因果上下文。}
+一次回复以它产生时已有的历史为条件，其中包括失败的回复。后续版本的文件不会回填到更早的输入中。
+
+\paragraph{目标先核验。}
+在监督阶段，一次回复要按它被使用的粒度经过环境检查，才能成为训练目标：阶段 1 是对回答的单独渲染和抽帧复查，阶段 2 是回复自己得到的反馈，阶段 3 是对修复的重放。这里的核验指回复通过了自动检查，并不说明它是该状态下的最佳动作。阶段 4 没有训练目标，它的奖励在交片的视频上计算。
+
+\subsection{阶段 1：单轮 SFT}
+\label{sec:s1}
+要从工具反馈中学习，模型首先得能写出值得检查的计划和场景。第一阶段在没有工具反馈的条件下教这两项能力。在这种设定下，每个目标完全由它的输入决定，因此可以单独筛选。
+
+\emph{规划}样本把需求映射为计划文件，\emph{场景}样本把需求和给定计划映射为共享模块与场景文件，\emph{直写}样本在一次回复中同时写出计划和代码。每个样本都是一次带思考的回复和一次完整的 \act{write}，以整条回复的平均负对数似然训练。样本来自教师轨迹的首次回复，以及教师对同一批需求单独生成的回答。
+
+发现三表明，不能仅仅因为轨迹交片了就信任其中的首次回复。因此，我们去掉自身渲染未通过技术检查或被抽帧复查标出的场景和直写回答；规划回答只有与某条入选场景回答所依据的计划逐字节一致时才保留。\pending{单独生成的回答的抽帧复查覆盖范围}精选集包含 \mval{wide.clean.videos} 个需求的 \mval{wide.clean.rows} 条回答，其中规划 \mval{wide.clean.plan} 条、场景 \mval{wide.clean.scene} 条、直写 \mval{wide.clean.direct} 条。这样，教师后来才修好的问题首稿就不会成为训练目标。
+
+\subsection{阶段 2：按步监督的 Agent SFT}
+\label{sec:s2}
+第二阶段在完整的教师轨迹上继续训练，模型在这里第一次看到诊断和预览，并学习根据它们行动。发现一和发现二在这里构成一个两难：失败的回复不应模仿，紧随其后的修复却应该学习，而离开了失败本身，修复又难以理解。我们的解决办法是，把模型读到的内容和它被训练去生成的内容分开。
+
+每条轨迹构成一条因果序列，按原有顺序包含需求、教师的每次回复、每个工具结果和每张预览图。若任务 $i$ 的第 $t$ 次回复可监督（第~\ref{sec:audit} 节），令 $m_{it}=1$，否则 $m_{it}=0$。记 $n_{it}$ 为 $y_{it}$ 的词元数，$\ell_{itk}=-\log \pi_\theta(y_{itk}\mid h_{it},y_{it,<k})$ 为其中第 $k$ 个词元的损失，我们最小化
+\begin{equation}
+\mathcal{L}_2=\frac{1}{|I|}\sum_{i\in I}
+\frac{\sum_t m_{it}\sum_{k=1}^{n_{it}}\ell_{itk}}{\sum_t m_{it}n_{it}},
+\end{equation}
+其中 $I$ 是训练轨迹的集合。损失先在一条轨迹内对词元取平均，再对轨迹取平均，以免长轨迹主导训练。$m_{it}=0$ 的回复不贡献损失，但仍保留在之后每一步 $t'$ 的历史 $h_{it'}$ 中。同一回复内的所有调用共享一个掩码，因为如果只去掉其中一个失败的调用，余下的思考可能仍然指向已经不存在的操作。在图~\ref{fig:overview}b 的例子里，失败的写入、修复和提交的掩码依次为 $(0,1,1)$。
+
+发现三同样涉及轨迹的结尾。因此我们去掉交片视频未通过抽帧复查的轨迹，以及被标出的首稿会成为监督目标的轨迹。余下 \mval{wide.agent.rows} 条轨迹，含 \mval{wide.agent.supervised} 次可监督回复。
+
+与监督全部回复相比，掩码不会训练模型去复现失败的回复。与丢弃每条含有失败的轨迹相比，它保留了这些轨迹中的可监督回复，其中包括修复。与清理历史（例如用最终源码替换失败的写入）相比，它让每次修复都紧挨着它所修正的失败，而清理过的历史里甚至不存在下一次编辑要匹配的文本。
+
+\subsection{阶段 3：纠错 SFT}
+\label{sec:s3}
+经过阶段 2，学生在教师的状态上模仿教师。然而在推理时，它可能进入教师从未到过的状态，错误可能在那里不断累积 \citep{ross2011}。因此第三阶段在学生自身失败的修复上训练。
+
+一个纠错样本是一段以失败的回复及其诊断和画面结尾的历史，后面接一次修复回复，只有这次修复计入损失。为了收集这样的样本，我们在训练需求上运行阶段 2 的权重，并让每次执行停在第一次失败的回复处（第~\ref{sec:audit} 节），例如一次编辑的旧文本找不到或出现多处。我们保存工作区和当时可见的历史，请教师就这个状态给出修复。修复要在工作区副本上重放，确认它能够应用、原来的失败消失且没有出现新的失败，才会入选。
+
+我们还加入教师轨迹中已有的修复：\mval{wide.repair.rows} 段以成功修复观察到的失败结尾的历史，以及 \mval{wide.repair.visual} 条在交片前已修好的问题首稿（发现三），后者以修改前的画面为输入，修改后的画面只用于核验。这些样本处在教师的状态上，所以这一阶段新增的信号来自学生状态上的修复。为了避免模型学成不停地修复，我们把纠错样本与阶段 2 的普通回复、以及及时调用 \act{finish} 结束的轨迹混合。\pending{学生状态上修复的数量、混合比例，以及这些教师修复历史与第~\ref{sec:audit} 节即时恢复的关系}
+
+这一阶段相当于做一轮数据集聚合 \citep{ross2011}，但有两点不同。专家只标注出错的状态，因此数据集中在学生真实的失败模式上。此外，每个标注在使用前都被执行过，因此不起作用的修复不会成为训练目标。
+
+\subsection{阶段 4：强化学习}
+\label{sec:s4}
+监督阶段模仿的是教师，无法直接优化最终评测的内容，即视频是否交付、是否符合需求。因此最后一个阶段用在交片视频上计算的奖励来优化完整的执行过程。
+
+\paragraph{采样。}
+我们为这一阶段预留了 \mval{rl.briefs} 个需求，共 \mval{rl.checks} 条核对项。它们不出现在任何监督阶段，也与测试集不相交。对每个需求，策略以温度 1 采样一组 $G$ 条轨迹，预算与评测相同，即最多 \mval{rl.steps} 次回复、输出合计 \mval{rl.total} 词元。目前的题库只含不超过 \mval{rl.seconds} 秒的需求。\pending{长视频的需求和预算}
+
+\paragraph{奖励。}
+第 $j$ 条轨迹的奖励为
+\begin{equation}
+R_j=d_j\left(\tfrac12+\tfrac14\,C_j+\tfrac14\,P_j\right).
+\end{equation}
+其中 $d_j\in\{0,1\}$ 表示是否交片：智能体调用了 \act{finish}，从头构建通过，视频能够解码、与任务的画布一致，并且既不是空白也不是静止画面。其他任何结局都使 $d_j=0$。常数项使任何交片的视频都排在未交片的之上。$C_j$ 是评委模型在抽样帧上认定成立的任务核对项比例，无法确定的核对项记为不成立。它是绝对项，衡量视频是否呈现了需求要求的内容。$P_j$ 是第 $j$ 条轨迹与同组其他已交片视频做匿名两两比较的胜率，平局或组内没有其他交片视频时记一半。它是相对项，不需要校准过的质量标尺，我们给它与 $C_j$ 相同的权重。核对项在任何采样之前就随任务确定，智能体写的任何内容都改变不了它。相反，智能体自己计划里的要求可以被改得更容易满足（附录~\ref{app:legacy}）。奖励评委与评测评委是不同的模型。
+
+\paragraph{优化。}
+我们计算组内相对优势 \citep{shao2024}，
+\begin{equation}
+\hat{A}_j=\frac{R_j-\operatorname{mean}(R_{1:G})}{\operatorname{std}(R_{1:G})+\varepsilon},
+\end{equation}
+并把第 $j$ 条轨迹中学生采样的每个词元以 $\hat{A}_j$ 为权重计入带裁剪的策略梯度目标 \citep{ppo}，同时加上相对阶段 3 权重的 KL 惩罚。工具结果只作上下文。这一阶段冻结视觉编码器，这样不必对每条轨迹中的图片做反向传播，也避免带噪声的策略梯度改动视觉特征。与模仿教师的失败回复不同，这里比较的是学生自己在同一需求上的多条轨迹，一条在失败上耗费了回复的轨迹，只有最终仍好于同组其他轨迹时才会被强化。组内奖励全部相同时（包括全组都没有交片）不产生策略梯度信号。评委调用失败或环境崩溃时，整组记相同的奖励，以免把缺失的评判当成差片。\pending{奖励评委和优化设置}
+
+\section{实验}
+\label{sec:experiments}
+\input{figs/quality}
+\subsection{实验设置}
+\label{sec:setup}
+\paragraph{测试集与指标。}
+留出的测试集包含 \mval{split.benchmark_400} 个任务和 \mval{pool.benchmark_checks} 条核对项。我们在其中 \mval{bench.t2v} 个文字转视频任务上评测，\mval{bench.short} 个要求不超过 30 秒的视频，\mval{bench.long} 个要求 \mval{bench.longMin} 到 \mval{bench.longMax} 秒的视频。其余 \mval{bench.assets} 个任务以图片或参考视频为输入，不在本文范围之内。\pending{所评测任务的核对项数}测试任务与全部训练、验证需求按来源组隔离，即源自同一来源的需求只出现在一侧。既往实验记录涉及 \mval{seen} 道测试题，我们对它们单独报告（附录~\ref{app:audit}）。每个系统对每个任务生成一部视频，所有学生权重都在同一个智能体循环中运行，预算见第~\ref{sec:s4} 节。评测评委是一个固定的多模态模型。它阅读从视频中均匀抽取的帧（每秒两帧，至少 8 帧，30 秒以内的视频至多 16 帧，更长的视频至多 32 帧），逐条判定核对项，并对五个质量维度（符合需求、排版、设计、动效和连贯性）按 1 到 5 分打分。我们报告四个指标：\emph{成片率}，即视频能够解码、与画布和时长一致且既非空白也非静止的任务占比；\emph{核对项}，即全部核对项中成立的比例，是主指标；\emph{任务通过}，即全部核对项都成立的任务占比；以及\emph{质量分}，即质量得分的平均。没有有效成片的任务仍计入分母，它的核对项全部记为不成立，质量分记 1。我们对短视频和长视频分别报告核对项成立比例，并给出按任务自助抽样的 95\% 置信区间。\mval{wide.val} 条验证轨迹只用于开发。\pending{评测的测试子集，以及抽帧复查、奖励评委和评测评委所用的模型}
+
+\paragraph{基线。}
+据我们所知，目前没有公开的开放权重智能体面向这类工程，因此我们在同一套执行框架下比较不同的训练方案。除基座模型外，我们在同一批教师轨迹上训练常规蒸馏方案的两个变体。\emph{轨迹 SFT} 监督每条交片轨迹的每次回复，相当于用最终结果给各步打标签。\emph{无失败 SFT} 采用更严格的筛选，只保留不含失败回复的轨迹。我们还报告教师的结果作为参考。\pending{基线运行}
+
+\paragraph{实现细节。}
+学生是 Qwen3.5-9B。阶段 4 在 verl \citep{sheng2024} 中运行 GRPO，每次更新取 \mval{rl.perStep} 个需求，每个需求采样 $G=\mval{rl.group}$ 条轨迹。\pending{各阶段的训练框架、学习率、轮数、批大小、上下文上限和硬件；附录~\ref{app:training}}
+
+\input{figs/main}
+
+\subsection{与基线的比较}
+表~\ref{tab:main} 比较各基线、教师和每个阶段之后的权重，图~\ref{fig:quality} 展示相同需求在各阶段之后的画面。\pending{结果与讨论}
+
+\paragraph{过程分析。}
+最终分数不能解释一条轨迹为什么失败。因此附录~\ref{app:more} 按结局对每条测试轨迹分类（图~\ref{fig:ends}），并报告各阶段要改变的过程指标（表~\ref{tab:process}）：阶段 1 对应首稿通过率，阶段 3 对应失败回复之后的恢复率，阶段 4 对应固定预算下的交片率。图~\ref{fig:faults} 另外给出阶段 3 前后学生失败的类别分布。\pending{结果}
+
+\input{figs/ablation}
+
+\subsection{消融实验}
+\label{sec:ablation}
+表~\ref{tab:ablation} 考察核心设计。对 Agent SFT，我们在相同的初始化和相同的监督词元数下，把按步掩码与监督全部回复、丢弃含失败回复的轨迹这两种做法相比较。我们还去掉阶段 1。对纠错 SFT，我们把学生状态上的修复与同等数量的教师自身修复相比较。对强化学习，我们把完整奖励与只用交片项、去掉偏好项的奖励相比较。附录~\ref{app:more} 的图~\ref{fig:rl} 给出训练过程中奖励和核对项比例的变化。\pending{结果}
+
+\section{结论}
+本文提出 MotionTaste，分四个阶段把 9B 开源多模态模型后训练成基于代码的视频智能体。它的出发点是对交片教师轨迹的分析：最终结果并不能为通向它的各步背书。因此，该框架只监督经过环境核验的内容，先在教师的状态上、再在学生自己的状态上训练，最后直接优化交片的视频。\pending{关于结果的结论} 以图像或参考视频为条件的需求留待今后研究。
+
+\section*{局限性}
+\paragraph{研究范围。}
+本研究只涉及一个渲染框架、一个教师、一个学生模型系列和不带外部素材的文字转视频需求。按步统计来自短视频批次。由于采集时只保留交片的教师轨迹，本文报告的失败比例描述的是交片轨迹，未必适用于未经筛选的尝试。验证需求全部是英文；数据虽然按需求和来源划分，含义相近而措辞不同的需求仍可能分在两侧。\pending{全量微调结果的局限}
+
+\paragraph{自动反馈与评委。}
+单步标签依赖环境的检查。类型错误是明确的执行问题，排版警告却取决于采样时刻、阈值和浏览器的测量结果，而且过程中的失败有时是探索陌生环境的合理方式。抽帧复查、奖励和本文报告的指标都依赖阅读抽样帧的多模态模型。这样的模型可能漏掉不符合需求的地方，它只能从静止画面判断动效，也不核实图表和讲解中的事实。我们尚未用人工对需求覆盖和画面质量的评分来验证这些评委，也没有测量技术检查的精确率。文中的示例是为便于解释而挑选的。
+
+\section*{伦理考虑}
+本研究使用模型输出和任务元数据。数据集上标注的开放使用许可，并不能确定每条需求或教师输出的权利归属，因此在任何发布之前，都必须逐项审查许可、模型条款以及专有或个人信息的处理。我们只报告汇总数字以及挑选出的需求和画面，稿件附带的材料不含思考记录、凭据和机器标识。数据采集、训练和评测中的渲染会执行模型生成的代码，所用的开发环境并不是安全沙箱。执行不可信的代码应当使用不带凭据的隔离环境。
+
+% ACL 模板要求送审版本不含致谢。终稿时恢复本节。AI 辅助的使用在 ARR 检查表里声明。
+% \section*{致谢}
+% 生成式人工智能辅助编写分析代码、起草、翻译和排版。两种语言版本使用相同的证据快照。实验章节说明了教师和受评模型。
+
+\bibliography{custom}
+\appendix
+% Appendix columns may end short; stretching the paragraph gaps to fill them looks worse.
+\raggedbottom
+% Keep appendix floats out of the column that still holds the references.
+\suppressfloats[t]
+\section{较早的三工具批次}
+\label{app:legacy}
+在四工具批次之前，我们用 \act{write}、\act{edit} 和 \act{finish} 三个工具采集过两个较小的批次。按步掩码要解决的问题，最初是在本附录的审计中发现的。
+
+\input{figs/flow}
+\paragraph{数据批次与划分。}
+任务目录共 \mval{pool.tasks} 题。两批轨迹使用监督训练分区中相同的 \mval{checks.workspaces} 题，其中纯文本 \mval{mode.T2V} 题、带图 \mval{mode.I2V} 题。视频时长为 \mval{duration.min} 至 \mval{duration.max} 秒，中位数 \mval{duration.median} 秒。压缩历史最多保留最近 \mval{teacher.history_steps} 个决策。
+
+我们将较早的一批称为旧批次（Archive），较晚的一批称为短思考批次（Short）。后者增加提示，要求规划和实现时集中思考要点，修复和提交时进一步精简。这些都是软约束。服务方可能更新别名对应的模型，两批之间工具环境与打包过程也有变化，因此无法单独识别思考长度的效应。
+
+在拆分训练行前，两批都留出相同的 \mval{holdout} 个任务。按当时的规则过滤后，旧批次有 \mval{old.train.tasks} 道训练题和 \mval{old.val.tasks} 道验证题。短思考批次要求成片最终通过技术验收，\mval{train.tasks} 道训练题与 \mval{val.tasks} 道验证题共贡献 \mval{checks.rows} 行（表~\ref{tab:flow}）。两批验证题存在重合，不能视为独立重复实验。
+
+\paragraph{回放核验。}
+我们从空状态开始，在内存中回放各项修改，每次提交后对按路径排序的文件内容映射取哈希。短思考批次中，\mval{checks.matched_state} 个可用的状态哈希和 \mval{checks.workspaces} 个最终工作区全部吻合。我们把执行动作逐一对回原始回复，检查保留下来的历史动作次序，并核验 \mval{checks.frames} 个预览图引用。重建每行 Qwen 训练前缀和目标后，\mval{checks.rows} 行的文本、图片顺序、工具类型与监督词元数均一致。另外，\mval{checks.mp4} 个不同成片均能完整解码，合计 \mval{checks.decoded_frames} 帧，与预期一致。
+
+旧批次没有逐次写入哈希。我们回放了 \mval{legacy.replayed_writes} 次写入，核对了 \mval{legacy.final_sources} 个最终工作区，将训练行的当前回答对应到决策，并按清单检查图片。早期打包时曾重建部分历史，因此无法保证旧批次的历史输入与采集时完全一致。
+
+\input{figs/gates}
+
+\paragraph{失败动作如何进入训练集。}
+在短思考批次通过验收的训练轨迹中，共执行 \mval{batch.train_steps} 个决策。原打包流程跳过 \mval{skipped.empty_thinking} 个没有思考的决策，以及 \mval{skipped.failed_action} 个执行错误或重复动作。它检查工具返回是否以错误标记开头。然而，文件工具可能先返回 \act{Saved}，再在下一行报告检查失败。即使后续动作修复了问题，这种失败写入仍会保留为训练目标。
+
+如表~\ref{tab:gates}，\mval{train.failed} 行检查失败，其中 \mval{screen.ts_diagnostic} 行有 TypeScript 诊断。另有 \mval{train.reject} 行预览被拒。受影响的题目占 \mval{bad.tasks}/\mval{train.tasks}（\pc{taskRate}），行数占 \mval{bad.rows}/\mval{train.rows}（\pc{failedRate}），占监督词元的 \pc{tokenRate}。这 \mval{bad.target_tokens} 个监督词元包括 \mval{bad.supervised_cot} 个推理前缀词元和 \mval{badAction} 个后续词元。旧批次有 \mval{old.train.failed} 行检查失败、\mval{old.train.reject} 行预览被拒，合计至少占 \pc{oldBadRate}。另有 \mval{oldUnknown} 条诊断被截断，保留为未知。
+
+\paragraph{一次真实修复。}
+\input{figs/repair}
+图~\ref{fig:repair} 的第一步同时写入计划和两个代码模块。文字探针发现完整标题与前三个字母重叠。下一次编辑同时调整了标题实现和标志的几何形状，预览通过，随后提交。原训练记录对前两个决策都计算了损失。将最初的写入从监督目标中移出，仍可在编辑的输入中保留原写入和诊断。
+
+\input{figs/filter}
+
+\paragraph{筛选会丢掉什么。}
+我们将“即时恢复”定义为检查失败或预览被拒后的紧邻决策，其输入必须含有上一步的诊断，执行后预览必须通过。我们在同一套原始训练行上模拟两种处理方式（表~\ref{tab:filter}）。若整题删除所有包含明确失败的轨迹，会去掉 \mval{affected.rows} 个决策。除失败本身外还会丢掉 \mval{lost} 个决策，其中 \mval{lostNonflagged} 个是阶段通过、预览通过或提交。全部 \mval{teacher-repair.rows} 次即时恢复都会消失。若只去掉失败步，则保留 \mval{policy.drop_failed.rows} 行，包含这些即时恢复。另有 \mval{follow.partial} 个后继动作看到了失败反馈并通过阶段检查，但文件仍未补齐。
+
+\paragraph{保守的复核队列。}
+接着我们暂缓待复核动作，隔离与验证题共享来源标签或与全局留出分区共用输入图片的训练题，再将剩余推理正文超过 \mval{threshold} 词元的样本标记为长思考。长度阈值是为安排复核工作而事后设定的经验值。所有回答保留原文。
+余下 \mval{mask.core.rows} 个候选目标占原监督词元的 \pc{coreRate}。仅 \mval{complete} 条轨迹的全部决策都能保留。不同任务环节受到的影响差别很大。片段实现只保留 \mval{role.segment.core}/\mval{role.segment.total}（\pc{segRate}），提交则保留 \mval{role.finish.core}/\mval{role.finish.total}（\pc{finishRate}）。仅片段实现就有 \mval{role.segment.review} 条警告值得逐一看画面。按长度和警告统一筛掉，可能削弱学习场景构建所需的监督。
+
+\paragraph{检查放过的边界情况。}
+\mval{role.segment.review} 个待复核片段中，\mval{review.segment_brief_warnings} 个的诊断提到文字显示时间不足。我们按片段、镜头和文本对应最终计划与排版测量。时长检查要求至少有 \mval{checkMinimum} 个采样点，并允许可读时间短至计划下限的 \pc{checkRate}。在 \mval{final.accept} 部通过技术验收的成片中，\mval{reading.below_nominal_movies} 部至少有一项抽帧估计低于计划值，共涉及 \mval{reading.items} 项中的 \mval{reading.below_nominal_items} 项。估计受抽样和取整影响。此外，智能体可以修改自己的计划。\mval{lowered} 个训练决策调低了同一镜头中至少一项相同文字的时长下限，其中 \mval{loweredCore} 个仍在保守候选中。合理调整节奏也会缩短计划时长，需对照原始需求复核。
+
+\section{审计和复现细节}
+\label{app:audit}
+\paragraph{关联证据。}
+我们分别读取原始任务表、划分索引及派生视图。精确匹配前统一 Unicode、大小写和空白，有图片时将视觉输入身份纳入比较。我们还根据来源标识、关联题号和参考视频构造连通分量。在选择任何训练行前，先按任务核对冻结的留出表。验证标签不进入训练。
+
+在可训练与受保护分区之间，有 \mval{assetGroups} 组完全相同的图片字节。短思考训练集中有 \mval{mask.asset.tasks} 道题复用了这类图片，使用的是装饰图案。短思考训练包与验证包没有重名的图片快照。旧批次各有一道训练题和验证题共享一张界面图片。一个覆盖范围较大的来源标签也跨越了内部划分。在 \mval{common} 道共同验证题中，两道与训练集有同来源标签，另一道与训练集共图。由此得到 \mval{unshared} 题的敏感性分析。历史训练划分保持不变。
+
+我们在既往实验记录中发现 \mval{seen} 道测试题，四道开发时用过的诊断题均属于这个子集。另有一道测试题存在尚未解决的复核记录。这些题与其余测试题分开报告。
+
+\paragraph{构造训练目标。}
+短思考决策含输入消息、工具定义、推理字段及一个或多个调用。我们去掉历史推理，分别套用聊天模板生成提示前缀和含当前回答的完整序列，检查后者能否以前者开头。剩余后缀含当步推理、结束标记和序列化调用。图片按出现顺序对齐。分词后重算标签数时包含结束标记前的边界。因此，单独统计的 \mval{train.thought_tokens} 个推理正文词元对应 \mval{train.supervised_cot} 个受监督的推理前缀标签，占训练标签的 \pc{shareThought}。这个比例衡量接触量。实际优化时，每个更新组内按样本平均损失。
+
+\paragraph{审计步骤。}
+按时间顺序遍历每题回复。格式错误的回复不进入执行历史，但保留消耗。有效决策先核对工具名称和参数，再回放已提交的修改并分类即时反馈。用题号和原始步号找到训练行，然后才用行内的打包索引关联模型分数。旧批次中，\mval{old.train.nonconsecutive_index} 个训练行、\mval{old.val.nonconsecutive_index} 个验证行的打包索引加一与执行步号不同。直接按顺序关联会把反馈归给错误的决策。
+
+\input{figs/roles}
+\paragraph{重建文件版本。}
+为了把一次回复与它产生的文件版本对应起来，我们重建工程文件。对任务 $i$ 的第 $t$ 步，记 $s_{it}$ 为该次回复之前的文件，计算
+\begin{equation}
+s_{i,t+1}=F(s_{it},a_{it},o_{it}),
+\end{equation}
+其中 $F$ 在写入或编辑被确认后就应用它，即使随后的检查失败；整批编辑被拒绝时则保持文件不变。这一区分是必要的，因为构建失败的版本里可能正好包含下一次回复要修复的代码。附录~\ref{app:legacy} 报告了在较早批次上对这一重建的回放核验。
+
+\paragraph{选择与监督。}
+令 $m_{it}$ 为二值选择标记。当前回答的负对数概率按 $m_{it}$ 加权。当 $m_{i,t-1}=0$ 时，历史仍保留前一步产生的状态，不把后续代码放回早先的提示。为了避免重复计数，我们先隔离 \mval{mask.source.rows} 个同源行和 \mval{mask.asset.rows} 个共图行，再分出失败、待复核及其余长思考。推理正文超阈值的 \mval{longRaw} 行中，最后有 \mval{mask.long.rows} 行落入长思考组。表~\ref{tab:roles} 给出环节分布。同时写计划和片段的决策归为规划加代码，只有编辑操作的决策归入精确编辑。
+
+在较早的批次中，候选只有 \mval{single-turn.rows} 行属于没有格式重试和历史动作的首次决策，其中 \mval{single-turn.plan_only} 行只含计划。这个缺口促使我们为阶段 1 加入教师单独生成的回答。
+
+\section{训练与评测细节}
+\label{app:training}
+\paragraph{全量微调。}
+\pending{四个全量微调阶段的配置}
+
+\paragraph{同一种序列格式。}
+阶段 2 到阶段 4 以及推理，都用同一个对话模板渲染需求、回复、工具结果和图片。我们回放了一条教师轨迹，强化学习采样时构建的词元序列与它的 SFT 编码完全相同，因此阶段 3 和阶段 4 不会遇到阶段 2 没有训练过的格式。目前已采集的每条训练样本都用学生模型的处理器重新编码，确认其文本、图片和标签能放进 \mval{wide.context} 词元的上下文。阶段 4 的采样和评测允许单次回复 \mval{rl.reply} 词元，上下文为 \mval{rl.context} 词元。
+
+\paragraph{人工评价。}
+\pending{方案与结果}我们计划从双方均交付的任务中按时长和类型分层抽样，隐藏系统身份并随机交换显示顺序。评审者依据原始需求判断文字、时序和可读性，允许平局。我们将报告评审一致性，以及与自动评委的分歧。
+
+\section{按需查看}
+\label{app:view}
+第四个工具 \act{view} 是为旧版本字符串导致的编辑失败而设的。假设模型知道怎样修改标题，却只能在历史里找到过期源码，此时再给一张预览图也很难确定该替换哪段文本。另一方面，单看当前源码也难以判断某一帧的标题是否出现过早。
+
+每次 \act{view} 调用只读一个文件或一帧，占用一次决策。读源码优先返回上次编辑失败或编译报错处附近的原文。读画面先在当前版本的检查帧中查找，缺失时按全片帧号单独渲染。源码变化后，同一个帧号需要按新版本查找。读取成功只表明获得了观察，不能计作修复成功。在主批次里，\mval{wide.views} 次可监督回复是 \act{view} 调用。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.49\linewidth]{figs/s3-f45.jpeg}\hfill
+\includegraphics[width=.49\linewidth]{figs/s7-f45.jpeg}
+\caption{\dual{Frame 45 before and after a scripted source edit. The orbiting dot provides a timing reference. These are renderer tests with fixed calls.}{固定动作测试中，源码修改前后的第 45 帧。绕行小球提供时间参照。两幅画面均由真实渲染器生成。}}
+\label{fig:view}
+\end{figure}
+\paragraph{版本一致性测试。}
+我们用八个预先指定的动作测试真实渲染器。首次写入自动返回第 8、82 帧。第 52 帧可从检查记录读取。第 45 帧需要补渲染，重复读取所得图像逐字节相同。随后读取场景源码，将主球从薄荷绿改为粉红色。再次查看第 45 帧时，主球颜色已经更新，卫星位置保持不变（图~\ref{fig:view}）。最终提交的 90 帧视频通过技术检查。测试用固定动作替代模型，验证了版本切换。模型能否自主选对观察时机仍需对照实验。
+
+\section{补充分析与示例}
+\label{app:more}
+\input{figs/stages}
+\input{figs/drafts}
+\input{figs/draft-image}
+\input{figs/process}
+\input{figs/ends}
+\input{figs/replyroles}
+\input{figs/late}
+\input{figs/gallery}
+\paragraph{按用途看回复。}
+图~\ref{fig:replyroles} 把第~\ref{sec:audit} 节的教师回复分成写计划、写场景、编辑、\act{view} 调用和提交。较早的批次含 \mval{checks.workspaces} 个需求，其中记录下来的 \mval{checks.matched_state} 个状态哈希与重建结果全部吻合，详见附录~\ref{app:legacy}。\pending{图和讨论}
+
+\paragraph{过程指标。}
+图~\ref{fig:ends} 把每条测试轨迹按结束方式归类：交片，调用了 \act{finish} 但没有通过验收，回复次数用尽，词元用尽，或者回复格式错误。表~\ref{tab:process} 进一步给出首次场景写入是否通过预览、失败回复之后的下一次回复有多大比例将其修复，以及一部交片视频消耗的回复数和输出词元。阶段 1 的精选单轮集共有 \mval{wide.clean.targets} 个监督词元。\pending{结果}
+
+\paragraph{学生的失败。}
+图~\ref{fig:faults} 按类别统计学生的首次失败回复，对比纠错 SFT 前后。\pending{结果}
+
+\paragraph{更多示例。}
+图~\ref{fig:gallery} 给出最终权重的更多成片，包含失败的例子。\pending{选片规则}
+\end{document}

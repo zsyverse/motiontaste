@@ -1,0 +1,15 @@
+\begin{table}[t]
+\tabstart
+\newcommand{\probeentry}[2]{#1&\mval{probe.#2.valid}&\mval{probe.#2.applied}&\mval{probe.#2.passed_stage}\\}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\dual{Policy}{模型}&\dual{Parsed}{可解析}&\dual{Changed}{改动文件}&\dual{Advanced}{推进检查}\\
+\midrule
+\probeentry{\basenameMT}{base}
+\probeentry{\fitname}{archive}
+\probeentry{\shortname}{short}
+\bottomrule
+\end{tabular*}
+\caption{\dual{One attempt at each of \mval{probe.cases} fixed base failures. Advanced means that the original blocking check cleared according to the recorded diagnostic. No case reached an accepted preview.}{在基座的 \mval{probe.cases} 个固定失败现场各尝试一次。“推进检查”指按已记录的反馈，模型消除了阻塞当前阶段的问题。没有一次获得通过的预览。}}
+\label{tab:probe}
+\end{table}

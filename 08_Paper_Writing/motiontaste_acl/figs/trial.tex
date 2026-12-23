@@ -1,0 +1,17 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{\dual{Validation NLL}{验证 NLL}}&\multicolumn{2}{c}{\dual{Passes}{通过数}}\\
+\dual{Adapter}{适配器}&\dual{Plan}{规划}&\dual{Scene}{场景}&\dual{All}{总体}&\dual{Plan given}{给计划}&\dual{Brief}{从需求}\\
+\midrule
+\trialrow{\basenameMT}{base}{\mval{st.base.given.pass}/\mval{st.given}}{--}
+\trialrow{\dual{Trajectories}{整段轨迹}}{agent}{\mval{st.agent.given.pass}/\mval{st.given}}{--}
+\trialrow{\dual{Plan + scene}{规划加场景}}{mixed}{\mval{st.mixed.given.pass}/\mval{st.given}}{\mval{st.mixed.brief.pass}/\mval{st.briefs}}
+\trialrow{\dual{Scene only}{仅场景}}{code}{\mval{st.code.given.pass}/\mval{st.given}}{\mval{st.code.brief.pass}/\mval{st.briefs}}
+\trialrow{\dual{Direct}{直接写齐}}{direct}{--}{\mval{st.direct.brief.pass}/\mval{st.briefs}}
+\bottomrule
+\end{tabular*}
+\caption{\dual{LoRA pilots on the first \mval{pilot.train} trajectories. NLL is in nats per token on \mval{st.val.rows} held-out single-turn questions. Passes count technically accepted first writes without any repair turn. The scene-only adapter reuses the plans written by the plan-and-scene adapter.}{用前 \mval{pilot.train} 条轨迹做的 LoRA 试训。NLL 为 \mval{st.val.rows} 道留出单轮题上每词元的纳特数。通过数只统计不经修复、首次写入即通过技术检查的题。仅场景适配器复用规划加场景适配器写的计划。}}
+\label{tab:trial}
+\end{table}

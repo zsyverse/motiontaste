@@ -1,0 +1,21 @@
+\begin{table}[t]
+\tabstart\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\dual{System}{系统}&\dual{Valid}{成片}&\dual{Checks}{核对}&\dual{Task}{通过}&\dual{Qual.}{质量}&\dual{Short}{短片}&\dual{Long}{长片}\\
+\midrule
+\mainrow{\dual{Teacher (reference)}{教师（参照）}}
+\midrule
+\mainrow{Qwen3.5-9B}
+\mainrow{\dual{Trajectory SFT}{轨迹 SFT}}
+\mainrow{\dual{Failure-free SFT}{无失败轨迹 SFT}}
+\midrule
+\mainrow{\dual{+ Single-turn SFT}{+ 单轮 SFT}}
+\mainrow{\dual{+ Agentic SFT}{+ Agent SFT}}
+\mainrow{\dual{+ Correction SFT}{+ 纠错 SFT}}
+\mainrow{\dual{+ RL (MotionTaste)}{+ RL（MotionTaste）}}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Comparison on the held-out benchmark. The upper block lists the baselines and the lower block the checkpoint after each stage of MotionTaste. The metrics are defined in Section~\ref{sec:setup}. Checks is the main metric, and Qual.\ is the quality score. Short and Long give Checks on videos of at most 30 seconds and on longer videos. \pending{full fine-tuning runs}}{留出测试集上的比较。上半部分是基线，下半部分是 MotionTaste 各阶段之后的权重。各项指标的定义见第~\ref{sec:setup} 节，表头依次为成片率、核对项成立比例（主指标）、任务通过率和质量分。短片和长片两列分别给出 30 秒以内和 30 秒以上视频的核对项成立比例。\pending{全量微调结果}}}
+\label{tab:main}
+\end{table}

@@ -1,0 +1,107 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=-1mm,>=stealth,font=\scriptsize,
+ every node/.style={inner sep=0pt,text=mtInk},
+ flow/.style={->,draw=mtInk!75,line width=.5pt},
+ chip/.style={rounded corners=1pt,minimum height=4.2mm,inner xsep=2.2pt},
+ tgt/.style={chip,fill=mtTeal,text=white},
+ stu/.style={chip,draw=mtBlue,fill=mtBlue!10,line width=.6pt},
+ bad/.style={chip,draw=mtWarm,densely dashed,fill=mtWarm!8,line width=.6pt},
+ head/.style={font=\scriptsize\bfseries},
+ note/.style={font=\scriptsize,text=mtInk!88}]
+% ---------- (a) one trajectory ----------
+\fill[mtInk!5,rounded corners=2pt] (0,0) rectangle (42,55.2);
+\node[head,anchor=west] at (2,2.9) {\dual{(a) One trajectory}{(a) 一条轨迹}};
+\node[draw=mtInk!35,fill=white,rounded corners=1pt,anchor=north west,text width=35.4mm,inner sep=1.3mm,align=left] (brief) at (2,5.4)
+ {\dual{\textbf{Brief $q$}: ``health bar drains, heroic surge refills it, three hearts left''}{\textbf{需求 $q$}：血条耗尽，英雄爆发后回满，留下三颗心}};
+\node[head,anchor=base] at (8.5,18.1) {\dual{Agent}{智能体}};
+\node[head,anchor=base] at (29.5,18.1) {\dual{Environment}{环境}};
+\node[draw=mtInk!60,line width=.4pt,inner sep=0pt] (f1) at (29.5,25.5) {\includegraphics[width=21mm]{figs/draft-first.jpeg}};
+\node[draw=mtInk!60,line width=.4pt,inner sep=0pt] (f2) at (29.5,45.3) {\includegraphics[width=21mm]{figs/draft-final.jpeg}};
+\node[chip,draw=mtInk!60,fill=white] (r1) at (8.5,23.4) {\act{write}};
+\node[note] at (9.2,27.2) {\dual{observation}{观察}};
+\node[minimum height=3.4mm] (dots) at (8.5,34.7) {};
+\foreach \y in {33.4,34.7,36}{\fill[mtInk] (8.5,\y) circle (.16mm);}
+\node[chip,draw=mtInk!60,fill=white] (r2) at (8.5,45.3) {\act{finish}};
+\draw[flow] (r1.east)--(r1.east-|f1.west);
+\draw[flow,rounded corners=1.5pt] ([yshift=-3.2mm]f1.west)-|([yshift=.6mm]dots.north);
+\node[anchor=north] at (13.2,29.3) {$o_1$};
+\draw[flow] ([yshift=-.6mm]dots.south)--(r2.north);
+\draw[flow] (r2.east)--(f2.west);
+\node[note,align=center] at (25.6,35.3) {\dual{first draft: the refilled bar\\is black, hearts are missing}{首稿：回满的血条是黑的，\\也没有心}};
+\node[note] at (29.5,53.3) {\dual{delivered video}{交片视频}};
+% ---------- (b) four stages ----------
+\node[head,anchor=west] at (44.5,2.9) {\dual{(b) Four training stages}{(b) 四个训练阶段}};
+\foreach \x/\sty/\txt in {
+ 94/tgt/{\dual{SFT target}{SFT 目标}},
+ 116/stu/{\dual{student reply}{学生回复}},
+ 140/bad/{\dual{failed reply}{失败回复}}}{
+ \node[\sty,minimum height=2.6mm,minimum width=3.4mm,inner xsep=0pt] at (\x,2.9) {};
+ \node[anchor=west] at (\x+2.6,2.9) {\txt};
+}
+\foreach \k/\yt/\tint/\ttl/\src in {
+ 1/5.4/mtInk!8/{\dual{Single-turn SFT}{单轮 SFT}}/{\dual{No tool feedback}{没有工具反馈}},
+ 2/18/mtInk!16/{\dual{Agentic SFT}{Agent SFT}}/{\dual{Teacher's states}{教师到过的状态}},
+ 3/30.6/mtBlue!18/{\dual{Correction SFT}{纠错 SFT}}/{\dual{Student's own states}{学生自己到达的状态}},
+ 4/43.2/mtBlue!18/{\dual{RL}{RL}}/{\dual{Student's own states}{学生自己到达的状态}}}{
+ \fill[\tint,rounded corners=1.5pt] (44.5,\yt) rectangle (74,\yt+12);
+ \fill[mtInk!4,rounded corners=1.5pt] (75,\yt) rectangle (145,\yt+12);
+ \node[circle,minimum size=4mm,fill=mtInk,text=white,head] (n\k) at (47.9,\yt+4) {\k};
+ \node[font=\footnotesize\bfseries,anchor=west] at (50.7,\yt+4) {\ttl};
+ \node[anchor=west] at (50.7,\yt+8.7) {\src};
+}
+\foreach \a/\b in {1/2,2/3,3/4}{\draw[flow,line width=.7pt] (n\a.south)--(n\b.north);}
+% The shared signal spans the three supervised rows.
+\fill[mtTeal!12,rounded corners=1.5pt] (146,5.4) rectangle (160,42.6);
+\fill[mtInk!15,rounded corners=1.5pt] (146,43.2) rectangle (160,55.2);
+\node[align=center] at (153,24) {\dual{\textbf{\textcolor{mtTeal}{Imitate}}\\[1mm]checked\\teacher\\replies}{\textbf{\textcolor{mtTeal}{模仿}}\\[1mm]经核验的\\教师回复}};
+
+\node[head] at (153,46.3) {\dual{Reward}{奖励}};
+\node[align=center] at (153,51.6) {\dual{delivered\\videos}{交片的\\视频}};
+% Independent single-turn pairs
+\foreach \x/\z/\inputtext/\answer in {
+ 78/88/{$q$}/{\dual{plan}{计划}},
+ 96/116/{$q$ + \dual{plan}{计划}}/{\dual{scene}{场景}},
+ 126/137/{$q$}/{\dual{direct}{直写}}}{
+ \node[anchor=west] (src) at (\x,8.65) {\inputtext};
+ \node[tgt] (dst) at (\z,8.65) {\answer};
+ \draw[flow] ([xshift=.9mm]src.east)--([xshift=-.8mm]dst.west);
+}
+\foreach \x in {93.5,123}{\draw[mtInk!30] (\x,6.7)--(\x,10.6);}
+\node[note,anchor=west] at (78,12.8) {\dual{Scene and direct renders pass technical gate and frame review.}{场景和直写结果均须通过技术检查和抽帧复查。}};
+\node[note,anchor=west] at (78,15.75) {\dual{Keep the exact plan used for a retained scene.}{仅保留生成入选场景时使用的原始计划。}};
+% Shared reply and observation columns
+\foreach \y/\first/\second/\a/\b/\c in {
+ 22.2/bad/tgt/{\act{write}\,$\times$}/{\act{edit}}/{\act{finish}},
+ 34.8/stu/bad/{\act{write}}/{\act{edit}\,$\times$}/{\act{edit}}}{
+ \node[anchor=west] (q) at (78,\y) {$q$};
+ \node[\first,minimum width=11mm] (w) at (91,\y) {\a};
+ \node[\second,minimum width=10mm] (e) at (108,\y) {\b};
+ \node[tgt,minimum width=10mm] (t) at (124.5,\y) {\c};
+ \draw[flow] ([xshift=1mm]q.east)--([xshift=-.8mm]w.west);
+ \draw[flow] ([xshift=.7mm]w.east)--node[above=.5mm]{$o_1$}([xshift=-.7mm]e.west);
+ \draw[flow] ([xshift=.7mm]e.east)--node[above=.5mm]{$o_2$}([xshift=-.7mm]t.west);
+}
+\node[anchor=west] at (77,27.4) {\dual{mask}{掩码} $m_t$};
+\foreach \x/\m in {91/0,108/1,124.5/1}{\node[head] at (\x,27.4) {\m};}
+\node[note,align=center] at (137.2,24) {\dual{failed reply:\\context only,\\no loss}{失败回复：\\只作上下文，\\不计损失}};
+\node[note] at (98,39.7) {\dual{Student stops at first failure}{学生在首次失败时停下}};
+\node[note] at (124.5,39.7) {\dual{Teacher repair}{教师修复}};
+\node[align=center,head,text=mtTeal] at (137.6,36.6) {\dual{Replay\\must pass}{须通过\\重放验证}};
+% Group of student rollouts
+\node[anchor=west] (q4) at (78,49.2) {$q$};
+\foreach \y/\i in {45.8/1,52.6/G}{
+ \draw[flow] ([xshift=1mm]q4.east)--(84,\y);
+ \foreach \x in {86,93}{\node[stu,minimum height=2.5mm,minimum width=2.6mm,inner xsep=0pt] at (\x,\y) {};}
+ \node at (89.5,\y) {$\cdots$};
+ \draw[flow] (95,\y)--(98,\y);
+ \node[anchor=west] at (99,\y) {$R_{\i}$};
+}
+\foreach \y in {48.25,49.2,50.15}{\fill[mtInk] (86,\y) circle (.14mm);}
+\node[anchor=west] at (105,45.6) {$R_j=d_j(\tfrac12+\tfrac14 C_j+\tfrac14 P_j)$};
+\node[note,anchor=west] at (105,49.2) {\dual{$d$ delivery,\, $C$ checklist,\, $P$ preference}{$d$ 交片，$C$ 核对项，$P$ 偏好}};
+\node[note,anchor=west] at (105,52.8) {\dual{group-relative advantage $\hat A_j$}{组内相对优势 $\hat A_j$}};
+\end{tikzpicture}
+\caption{\dual{Overview of MotionTaste. (a) A teacher trajectory from the training data: the agent replies with tool calls, and the environment returns diagnostics and rendered frames as the observation $o_t$. (b) Four stages post-train one 9B multimodal model, each initialized from the previous one. The strips are schematic and show the data that each stage adds. The training states move from single-turn inputs to the teacher's and then the student's own states, and the signal from imitation to a reward.}{MotionTaste 总览。(a) 训练数据中的一条教师轨迹：智能体用工具调用作答，环境把诊断和渲染出的画面作为观察 $o_t$ 返回。(b) 四个阶段对一个 9B 多模态模型做后训练，每个阶段从上一阶段的权重出发。各行是示意，画的是该阶段新增的数据。训练状态从单轮输入变为教师到过的状态，再变为学生自己到达的状态；训练信号从模仿变为奖励。}}
+\label{fig:overview}
+\end{figure*}

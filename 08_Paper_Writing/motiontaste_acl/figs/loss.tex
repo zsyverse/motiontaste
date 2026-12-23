@@ -1,0 +1,26 @@
+\begin{table}[t]
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\dual{Targets}{验证目标}\modelhdr
+\midrule
+\multicolumn{5}{@{}l}{\dual{\emph{Full target NLL}}{完整目标 NLL}}\\
+\crossrow{\fitname}{archive}{all}
+\crossrow{\shortname}{short}{all}
+\midrule
+\multicolumn{5}{@{}l}{\dual{\emph{Full target NLL, common unshared tasks}}{剔除来源或图片重叠后的共同题，完整目标 NLL}}\\
+\crossrow{\fitname}{archive}{unshared}
+\crossrow{\shortname}{short}{unshared}
+\midrule
+\multicolumn{5}{@{}l}{\dual{\emph{Action suffix NLL, failed decisions}}{失败决策的动作后缀 NLL}}\\
+\actionrow{\fitname}{archive}{failed}
+\actionrow{\shortname}{short}{failed}
+\midrule
+\multicolumn{5}{@{}l}{\dual{\emph{Action suffix NLL, other non-review decisions}}{其余不含待复核决策的动作后缀 NLL}}\\
+\actionrow{\fitname}{archive}{other}
+\actionrow{\shortname}{short}{other}
+\bottomrule
+\end{tabular*}
+\caption{\dual{Teacher-forced negative log likelihood in nats per token. T/R denotes tasks and target rows. Columns score exactly the same tokens within a row. On failed targets, a lower number indicates closer imitation of a rejected decision.}{教师强制下的负对数似然，以每词元纳特计。每行的三个模型对同一组词元打分。在失败行上，数值更低表示模型更倾向于复现被拒的决策。}}
+\label{tab:loss}
+\end{table}
