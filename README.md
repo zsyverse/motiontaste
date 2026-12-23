@@ -13,7 +13,9 @@
 | 3　[纠错 SFT](TRAINING.md#s3) | S2 尝试 1,000 道独立新题，只训练重放通过的教师修复 | `S3/model`，检查失败后恢复率与交片率 |
 | 4　[GRPO](TRAINING.md#s4) | 1,587 个独立训练需求，每题采样一组视频，按交片、需求覆盖和组内偏好更新 | `S4/checkpoints`，导出完整策略后与 S3 同题比较 |
 
-**从哪里开始**　先读[服务器手册](06_Experiments/SERVER_TASKS.md)。先在服务器上准备 Qwen3.5-9B、`single.zip` 和 `agent.zip`。S3 另需服务器上的 `repair1k/bank.jsonl`，通过 `MT_REPAIR_BANK` 指定。题面、观察图、推理日志、密钥、生成视频和模型权重不随代码提交。GitHub 提供训练代码、配置、数据校验摘要和原有任务划分。完整训练与评测结果待实跑。
+**从哪里开始**　按照[服务器手册](06_Experiments/SERVER_TASKS.md)准备 Qwen3.5-9B，从 [Hugging Face](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT) 下载 `single.zip` 和 `agent.zip`。S3 使用 [1,000 道独立纠错题](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT/viewer/repair1k/train)，通过 `MT_REPAIR_BANK` 指定[题库](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT/tree/8a5adaf90ef26f9ec142d7dde55cfbec25d329f9/repair1k)中的 `bank.jsonl`。
+
+GitHub 提供训练代码、配置、数据校验摘要和原有任务划分。题面、观察图、推理日志、密钥、生成视频和模型权重不随代码提交。完整训练与评测结果待实跑。
 
 ## 代码入口
 

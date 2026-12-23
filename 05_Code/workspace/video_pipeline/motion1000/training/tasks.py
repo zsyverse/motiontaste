@@ -98,7 +98,7 @@ def check_repair_split(rows, previous):
 
 
 def repair_subjects(data):
-    """The private bank is frozen independently of S1/S2. Never fall back to their train rows."""
+    """Load the frozen repair1k bank independently of the S1 and S2 training rows."""
     location = os.environ.get("MT_REPAIR_BANK")
     require(location, "Set MT_REPAIR_BANK to the frozen repair1k/bank.jsonl on the server")
     path = Path(location)

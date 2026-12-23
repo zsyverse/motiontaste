@@ -29,7 +29,7 @@ export MT_HOME="$HOME/experiments/motiontaste"
 export QWEN_BASE="$HOME/models/Qwen3.5-9B"
 export MT_ARCHIVES="$MT_HOME/archives/sft22"
 export MT_DATA="$MT_HOME/checked/sft22"
-export MT_REPAIR_BANK="$HOME/motiontaste/repair1k/bank.jsonl"
+export MT_REPAIR_BANK="$MT_HOME/archives/repair1k/bank.jsonl"
 export MT_RUN="$MT_HOME/runs/full-01"
 export MT_PIPE="$REPO/05_Code/workspace/video_pipeline"
 export NPROC_PER_NODE=8
@@ -46,11 +46,11 @@ df -h "$MT_HOME"
 nvidia-smi
 ```
 
-已经有压缩包时把 `MT_ARCHIVES` 指向存放它们的目录。若需从数据仓库取回，设置 `MT_DATASET_ID`，按仓库权限登录。下面使用冻结版本，公开仓库不存访问令牌。基座使用项目校验过的完整 Qwen3.5-9B 本地快照，包含 `config.json`、`model.safetensors.index.json`、分片、分词器、对话模板和处理器配置。仅有权重文件无法重建监督区间。
+已经有压缩包时把 `MT_ARCHIVES` 指向存放它们的目录。缺少数据时，使用 Hugging Face CLI 从[公开数据集](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT)下载固定版本，无需登录。S3 题库见[阶段 3](#s3)。基座使用项目校验过的完整 Qwen3.5-9B 本地快照，包含 `config.json`、`model.safetensors.index.json`、分片、分词器、对话模板和处理器配置。仅有权重文件无法重建监督区间。
 
 ```bash
 # 仅在服务器上缺少训练包时执行
-hf download "${MT_DATASET_ID:?set the authorized dataset ID}" single.zip agent.zip \
+hf download "${MT_DATASET_ID:-zhoushengyao/MotionTaste-SFT}" single.zip agent.zip \
   --repo-type dataset --revision c6113354db9e7fb443756950572d48e90126ae4a \
   --local-dir "$MT_ARCHIVES"
 ```
@@ -141,7 +141,18 @@ test -f "$MT_RUN/S2/complete.json"
 
 ### 3.1 学生采集
 
-`MT_REPAIR_BANK` 指向服务器上单独冻结的 1,000 道新题。该文件保留来源和分组，未随 Git 或前两份 ZIP 分发。首次采集时在新目录导出 `tasks.jsonl`。脚本会核对[题库摘要](VERIFICATION.md)、S1 和 S2 的题号与题面。若文件缺失或版本不符，采集停止，避免误用旧题库。已有题单的续跑跳过导出命令，沿用原文件。
+[公开题库 `repair1k`](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT/tree/8a5adaf90ef26f9ec142d7dde55cfbec25d329f9/repair1k) 包含 [1,000 道可在线浏览的题目](https://huggingface.co/datasets/zhoushengyao/MotionTaste-SFT/viewer/repair1k/train)。`bank.jsonl` 保留来源和分组，`tasks.jsonl` 是同一批题的采集输入。题库不含教师答案，实际可训练的纠错样本数取决于学生失败和教师修复重放的结果。
+
+在服务器上下载固定版本并校验。如果已经有同版题库，将 `MT_REPAIR_BANK` 指向已有的 `bank.jsonl`，跳过下载。
+
+```bash
+hf download zhoushengyao/MotionTaste-SFT --repo-type dataset \
+  --revision 8a5adaf90ef26f9ec142d7dde55cfbec25d329f9 \
+  --include 'repair1k/*' --local-dir "$MT_HOME/archives"
+(cd "$MT_HOME/archives/repair1k" && sha256sum -c SHA256SUMS)
+```
+
+首次采集时从 `MT_REPAIR_BANK` 导出本次实验的 `tasks.jsonl`。脚本会核对[题库摘要](VERIFICATION.md)、S1 和 S2 的题号与题面。若文件缺失或版本不符，采集停止，避免误用旧题库。已有题单的续跑跳过导出命令，沿用原文件。
 
 ```bash
 cd "$MT_PIPE"
