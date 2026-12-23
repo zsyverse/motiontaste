@@ -15,7 +15,7 @@ from ..rl import episode, reward
 from .data import CONTEXT, digest, read, records, require, use_encoder, write
 from .lineage import artifacts, parent_info
 from .processor import check
-from .tasks import student_tasks
+from .tasks import REPAIR_SHA256, student_tasks
 
 
 def task_set(data, path, purpose):
@@ -195,6 +195,8 @@ def main():
         "parent": parent,
         "budget": episode.BUDGET,
     }
+    if args.purpose == "repair":
+        meta["bank_sha256"] = REPAIR_SHA256
     print(json.dumps(meta), flush=True)
     if not args.run:
         return

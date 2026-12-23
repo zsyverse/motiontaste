@@ -1,6 +1,7 @@
 """Derive fresh student briefs for repair collection, or a disjoint GRPO pool."""
 
 import argparse
+import os
 import random
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -73,14 +74,58 @@ def sample(items, count, seed):
     return chosen
 
 
-def student_tasks(data, count=2000, seed=20261221, split="train"):
-    items = [s for s in subjects(data, "agent") if s["split"] == split and eligible(s)]
-    chosen = sample(items, count, seed) if count else items
+REPAIR_SIZE = 1000
+REPAIR_SHA256 = "9d391d5341189bcb1248c753f15445504c6113c5bf59d9872c469d0b6a1810b2"
+
+
+def check_repair_split(rows, previous):
+    """A repeated request is a collision even under a different ID or canvas."""
+    ids = {r["task"] for r in rows}
+    texts = {r["brief"].strip() for r in rows}
+    require(rows and len(ids) == len(rows) and all(ids), "Empty or repeated repair ID")
+    require(len(texts) == len(rows) and all(texts), "Empty or repeated repair prompt")
+    require(all(r["split"] == "train" for r in rows), "Non-training repair row")
+    for label, excluded in previous:
+        # Related themes, styles or actions may recur. Do not threshold semantic similarity.
+        require(
+            not texts.intersection(r["brief"].strip() for r in excluded),
+            f"Repeated repair prompt from {label}",
+        )
+        require(
+            not ids.intersection(r["task"] for r in excluded),
+            f"Reused task identifier from {label}",
+        )
+
+
+def repair_subjects(data):
+    """The private bank is frozen independently of S1/S2. Never fall back to their train rows."""
+    location = os.environ.get("MT_REPAIR_BANK")
+    require(location, "Set MT_REPAIR_BANK to the frozen repair1k/bank.jsonl on the server")
+    path = Path(location)
+    require(digest(path) == REPAIR_SHA256, "Wrong repair bank")
+    rows = list(records(path))
+    require(len(rows) == REPAIR_SIZE and all(map(eligible, rows)), "Invalid repair bank")
+    check_repair_split(rows, ((s, subjects(data, s)) for s in ("single", "agent")))
+    return rows
+
+
+def student_tasks(data, count=None, seed=20261221, split="train"):
+    require(split in ("train", "validation"), "Invalid student split")
+    if split == "train":
+        items = repair_subjects(data)
+        require(count is None or 0 < count <= len(items), "Invalid repair count")
+        # The frozen order balances every consecutive block of 100. A pilot is a prefix.
+        chosen = items[:count]
+        provenance = {"bank_sha256": REPAIR_SHA256}
+    else:
+        items = [s for s in subjects(data, "agent") if s["split"] == split and eligible(s)]
+        chosen = sample(items, count, seed) if count is not None else items
+        provenance = {"seed": seed}
     return [short_task(t) for t in chosen], {
         "split": split,
         "eligible": len(items),
         "used": len(chosen),
-        "seed": seed,
+        **provenance,
         "languages": Counter(t["language"] for t in chosen),
         "video_types": Counter(str(t["video_type"]) for t in chosen),
     }
@@ -152,7 +197,6 @@ def save_rl(tasks, out):
 
 def main():
     import json
-    import os
 
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
@@ -175,7 +219,7 @@ def main():
             args.group + len(reward.pairs(args.group, args.opponents or None))
         )
     else:
-        count = args.count if args.count is not None else (2000 if args.kind == "repair" else None)
+        count = args.count
         require(count is None or count > 0, "Invalid sample size")
         split = "train" if args.kind == "repair" else "validation"
         tasks, stats = student_tasks(args.data, count, split=split)

@@ -28,6 +28,7 @@ def datasets(args, parent):
     valid = load(args.data, stream, "validation")
     if args.stage == "repair":
         from ..singleturn.reader import MotionSFT
+        from .mix import verify_selection
 
         require(args.repairs is not None, "Pass the replay-verified --repairs directory")
         facts = read(args.repairs / "mix.json")
@@ -36,6 +37,7 @@ def datasets(args, parent):
             "Missing student repairs or wrong parent",
         )
         require(facts["receipt"] == digest(args.repairs / "verified.json"), "Repair data changed")
+        verify_selection(args.data, args.repairs, facts)
         train = MotionSFT(args.repairs, "agent", "repair")
         require(len(train) == sum(facts["counts"].values()), "Repair counts changed")
     else:

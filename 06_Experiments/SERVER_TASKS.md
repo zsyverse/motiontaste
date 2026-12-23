@@ -29,6 +29,7 @@ export MT_HOME="$HOME/experiments/motiontaste"
 export QWEN_BASE="$HOME/models/Qwen3.5-9B"
 export MT_ARCHIVES="$MT_HOME/archives/sft22"
 export MT_DATA="$MT_HOME/checked/sft22"
+export MT_REPAIR_BANK="$HOME/motiontaste/repair1k/bank.jsonl"
 export MT_RUN="$MT_HOME/runs/full-01"
 export MT_PIPE="$REPO/05_Code/workspace/video_pipeline"
 export NPROC_PER_NODE=8
@@ -45,7 +46,7 @@ df -h "$MT_HOME"
 nvidia-smi
 ```
 
-已经有压缩包时把 `MT_ARCHIVES` 指向存放它们的目录。若需要从私有数据仓库取回，先在服务器用有权限的账号登录并设置 `MT_DATASET_ID`。下面使用冻结版本，公开仓库不存访问令牌。基座使用项目校验过的完整 Qwen3.5-9B 本地快照，包含 `config.json`、`model.safetensors.index.json`、分片、分词器、对话模板和处理器配置。仅有权重文件无法重建监督区间。
+已经有压缩包时把 `MT_ARCHIVES` 指向存放它们的目录。若需从数据仓库取回，设置 `MT_DATASET_ID`，按仓库权限登录。下面使用冻结版本，公开仓库不存访问令牌。基座使用项目校验过的完整 Qwen3.5-9B 本地快照，包含 `config.json`、`model.safetensors.index.json`、分片、分词器、对话模板和处理器配置。仅有权重文件无法重建监督区间。
 
 ```bash
 # 仅在服务器上缺少训练包时执行
@@ -92,13 +93,11 @@ CUDA 检查应显示已分配的卡数和 `True`。真实渲染测试执行仓�
 cd "$MT_PIPE"
 python -m motion1000.training.data --archives "$MT_ARCHIVES" --data "$MT_DATA" --encode all
 python -m motion1000.training.tasks validation --data "$MT_DATA" --out "$MT_RUN/validation"
-python -m motion1000.training.tasks repair --data "$MT_DATA" --out "$MT_RUN/attempts"
 python -m motion1000.training.tasks rl --data "$MT_DATA" --out "$MT_RUN/rl-pool"
 ```
 
 - 首次解包必须指定新目录。校验 ZIP、内部清单、文本、图像、掩码和数据集交叉。`--encode all` 用实际处理器逐条核对，预期 4,100 / 52 与 4,815 / 50 行。重复检查用 `python -m motion1000.training.data --data "$MT_DATA" --encode all`。`sample` 只复核各分区首行、末行和最长行的模型输入。
-- `validation/tasks.jsonl` 含 50 道短片开发题。`attempts/tasks.jsonl` 含 2,000 道训练题，只用来让 S2 尝试。`rl-pool/train.parquet` 是单独的 1,587 道 RL 训练题。三者不能互换。题单已有时复用，去掉 `--out` 可只查统计。
-- 只想检查一个小批次时，另建题单。例如 `python -m motion1000.training.tasks repair --count 10 --data "$MT_DATA" --out "$MT_RUN/try10"`。后面采集和重放必须使用同一题单及同一 S2。
+- `validation/tasks.jsonl` 含 50 道短片开发题。S3 的独立题单在[阶段 3.1](#s3)准备。`rl-pool/train.parquet` 是单独的 1,587 道 RL 训练题。三者不能互换。题单已有时复用，去掉 `--out` 可只查统计。
 
 <a id="s1"></a>
 ## 阶段 1　从基座训练 Single
@@ -142,15 +141,22 @@ test -f "$MT_RUN/S2/complete.json"
 
 ### 3.1 学生采集
 
+`MT_REPAIR_BANK` 指向服务器上单独冻结的 1,000 道新题。该文件保留来源和分组，未随 Git 或前两份 ZIP 分发。首次采集时在新目录导出 `tasks.jsonl`。脚本会核对[题库摘要](VERIFICATION.md)、S1 和 S2 的题号与题面。若文件缺失或版本不符，采集停止，避免误用旧题库。已有题单的续跑跳过导出命令，沿用原文件。
+
 ```bash
 cd "$MT_PIPE"
+test -r "$MT_REPAIR_BANK"
+python -m motion1000.training.tasks repair --data "$MT_DATA" --count 1000 --out "$MT_RUN/attempts"
+cat "$MT_RUN/attempts/stats.json"
 ATTEMPT=(--data "$MT_DATA" --tasks "$MT_RUN/attempts/tasks.jsonl" --checkpoint "$MT_RUN/S2")
 python -m motion1000.training.rollout repair "${ATTEMPT[@]}" --out "$MT_RUN/student"
 python -m motion1000.training.rollout repair "${ATTEMPT[@]}" --out "$MT_RUN/student" --run
 cat "$MT_RUN/student/summary.json"
 ```
 
-预检只核对父权重、划分和题单。执行后，每题在 `student/<题号的 SHA-256>/` 保存 `rollout.json`、`trace/turns.json`、观察图和工作区。`first_failure` 表示还有机会让教师接手，故障采集不能当作完整交片评测。相同参数重跑会跳过已完成且摘要一致的题。
+先执行不带 `--run` 的命令核对父权重、划分和题单。小批次可在独立的实验目录导出 `--count 100`，得到固定题序的前 100 道，含 70 道英文和 30 道中文。采集、教师重放和打包全程传入同一份题单。
+
+执行后，每题在 `student/<题号的 SHA-256>/` 保存 `rollout.json`、`trace/turns.json`、观察图和工作区。`first_failure` 表示还有机会让教师接手，故障采集不能当作完整交片评测。相同参数重跑会跳过已完成且摘要一致的题。
 
 ### 3.2 教师修复与重放
 
@@ -170,7 +176,7 @@ python -c 'import json,sys; print(json.load(open(sys.argv[1]))["counts"])' "$MT_
 ### 3.3 打包、核对并训练 S3
 
 ```bash
-python -m motion1000.training.mix --data "$MT_DATA" --checkpoint "$MT_RUN/S2" \
+python -m motion1000.training.mix "${ATTEMPT[@]}" \
   --repairs "$MT_RUN/replayed" --out "$MT_RUN/mix"
 cat "$MT_RUN/mix/mix.json"
 
@@ -180,7 +186,7 @@ THREE=(repair "${COMMON[@]}" --lr 2e-6 --parent "$MT_RUN/S2" --repairs "$MT_RUN/
 test -f "$MT_RUN/S3/complete.json"
 ```
 
-如需仅训练人审通过的学生修复，在 `mix` 命令增加 `--approved "$MT_RUN/approved.txt"`，文件每行一个已通过重放的原题号。检查 `mix.json` 的三类行数、父模型摘要和 `summary.json` 的监督量。`--repairs` 在打包命令指向重放结果，在 SFT 命令指向已编码的混合集。
+如需仅训练人审通过的学生修复，在 `mix` 命令增加 `--approved "$MT_RUN/approved.txt"`，文件每行一个已通过重放的原题号。检查 `mix.json` 的 `attempts`、`counts.student`、题单与父模型摘要，再核对 `summary.json` 中的监督量。`counts.student` 以重放和审查通过数为准，每题至多一条。旧 Agent 自修复和正常交片样本不加入本阶段。`--repairs` 在打包命令指向重放结果，在 SFT 命令指向已编码的纠错集。
 
 <a id="eval"></a>
 ## 各阶段共用的验证
@@ -289,7 +295,7 @@ run_motiontaste_validation S4 --export "$MT_RUN/S4/model"
 |---|---|
 | 三个 SFT 阶段之一中断 | 回到同一 Python 环境和提交，保留 `run.json`。原命令加 `--resume` 指向同一输出目录下完整保存的 `checkpoint-N`。参数、父阶段、数据摘要和卡数应一致 |
 | SFT 阶段已完成 | 使用 `complete.json` 与 `model/` 作为下一阶段输入。要重训时另建输出目录。单独拷走一个权重分片不足以续训 |
-| 学生或教师作业中断 | 原命令重跑，核对已有逐题结果后跳过。换题单、模型或预算要新建输出目录。混合集打包使用新目录 |
+| 学生或教师作业中断 | 原命令重跑，核对已有逐题结果后跳过。换题单、模型或预算要新建输出目录。纠错集打包使用新目录 |
 | RL 作业中断 | 同一 `OUT`、同一评委和参数，设置 `RESUME=1`。确认 `latest_checkpointed_iteration.txt` 对应的完整分片仍在。用 `tee -a` 追加日志 |
 | 出现未期望的哈希、分词或图像网格差异 | 核对基座快照、项目提交、训练包与处理器版本。先跑 `training.processor` 检查完整导出。不要单独替换 tokenizer 文件或跳过检查 |
 | 显存不足 | 先查峰值样本、卡数、ZeRO-2 和梯度检查点。微批已为 1，继续调小梯度累积无法降低单条长轨迹激活。增加可用显存、采用实测可行的分片策略后重新试跑。不能截掉动作或推理后沿用旧标签 |

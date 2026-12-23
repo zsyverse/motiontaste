@@ -1,10 +1,8 @@
-"""Pack replayed student repairs, teacher corrections and ordinary trajectories ending promptly."""
+"""Pack each accepted correction from an independent student brief exactly once."""
 
 import argparse
 import json
-import math
 import os
-import random
 import shutil
 import tempfile
 from collections import Counter
@@ -13,75 +11,37 @@ from pathlib import Path
 from harness import context
 from harness.results import FAILURES
 
+from ..rl import episode
 from ..singleturn.reader import MotionSFT
-from .data import CONTEXT, ENCODER, digest, load, read, require, use_encoder, write
+from .data import CONTEXT, ENCODER, digest, read, records, require, use_encoder, write
 from .lineage import parent_info
-from .rollout import folder
-from .tasks import subjects
+from .rollout import folder, task_set, template
+from .tasks import REPAIR_SHA256, repair_subjects, short_task
 
 
-def teacher_index(turns):
-    for i, t in enumerate(turns):
-        if (
-            i
-            and turns[i - 1]["verdict"] in FAILURES
-            and t["verdict"] == "accept"
-            and not t["ignore"]
-            and set(t["kind"].split("+")) <= {"edit", "write"}
-        ):
-            return i
-    return None
+def repair_metadata(data, path, config, accepted):
+    """Keep only tasks actually attempted on this S2 run. No reuse of S1/S2 examples."""
+    attempted = task_set(data, path, "repair")
+    require(
+        digest(path) == config["tasks"] and len(attempted) == config["count"],
+        "The task list must match the student run",
+    )
+    ids = {r["task_id"] for r in attempted}
+    require(set(accepted) <= ids, "Repair outside the attempted tasks")
+    return {s["task"]: s for s in repair_subjects(data) if s["task"] in ids}
 
 
-def prefix(row, index):
-    """Keep everything seen before the teacher action. Exclude later messages and images."""
-    use_encoder()
-    from encode_full import HEADER, STOP
-
-    require(index is not None and teacher_index(row["turns"]) == index, "Not an immediate recovery")
-    pieces = row["text"].split(HEADER)
-    first, sep, _ = pieces[index + 1].partition(STOP)
-    require(sep, "Incomplete assistant turn")
-    text = HEADER.join([*pieces[: index + 1], first + sep])
-    turns = [dict(t, ignore="teacher_history") for t in row["turns"][:index]]
-    return {
-        "task": row["task"],
-        "text": text,
-        "images": row["images"][: text.count("<|image_pad|>")],
-        "turns": [*turns, row["turns"][index]],
-    }
-
-
-def pools(dataset, exclude):
-    teacher, regular = [], []
-    for i in range(len(dataset)):
-        row = dataset.row(i)
-        if row["task"] in exclude:
-            continue
-        turns = row["turns"]
-        index = teacher_index(turns)
-        if index is not None:
-            teacher.append((i, index))
-        elif (
-            len(turns) >= 2
-            and [t["verdict"] for t in turns[-2:]] == ["accept", "finish"]
-            and all(not t["ignore"] for t in turns)
-        ):
-            regular.append(i)
-    return teacher, regular
-
-
-def choose(dataset, accepted, seed):
-    teacher, regular = pools(dataset, set(accepted))
-    rng = random.Random(seed)
-    # By row, approximately 7:3 among repairs. Ordinary trajectories are a quarter of the final set.
-    n = len(accepted)
-    corrections = rng.sample(teacher, min(len(teacher), round(3 * n / 7)))
-    controls = rng.sample(regular, min(len(regular), math.ceil((n + len(corrections)) / 3)))
-    return (
-        corrections,
-        controls,
-        {"student": n, "teacher": len(corrections), "regular": len(controls)},
+def verify_selection(data, root, facts):
+    """Recheck the selected briefs before S3, including on resume."""
+    rows = list(records(root / "subjects.jsonl"))
+    allowed = {s["task"]: s for s in repair_subjects(data)}
+    require(
+        rows
+        and facts.get("bank_sha256") == REPAIR_SHA256
+        and facts["counts"] == {"student": len(rows)}
+        and len({s["task"] for s in rows}) == len(rows)
+        and all(s == allowed.get(s["task"]) for s in rows),
+        "Only distinct replayed repairs from the independent bank can enter S3",
     )
 
 
@@ -98,7 +58,7 @@ def attach(row, sources, dest, hashes):
     return {**row, "images": names}
 
 
-def examples(root, dataset, selected, accepted, dest, hashes):
+def examples(root, accepted, dest, hashes):
     for tid, signature in sorted(accepted.items()):
         d = folder(root, {"task_id": tid})
         require(digest(d / "result.json") == signature, "Repair receipt changed")
@@ -122,14 +82,7 @@ def examples(root, dataset, selected, accepted, dest, hashes):
             (context.image_path(d / "trace", n.removeprefix("trace/")), result["images"][n])
             for n in row["images"]
         ]
-        yield "student", attach(row, paths, dest, hashes)
-    teacher, regular, _ = selected
-    for i, j in [*teacher, *((i, None) for i in regular)]:
-        row = dataset.row(i)
-        if j is not None:
-            row = prefix(row, j)
-        paths = [(dataset.folder / "images" / n, dataset.hashes[n]) for n in row["images"]]
-        yield "regular" if j is None else "teacher", attach(row, paths, dest, hashes)
+        yield attach(row, paths, dest, hashes)
 
 
 def pack(root, rows, metadata, hashes, settings):
@@ -141,18 +94,20 @@ def pack(root, rows, metadata, hashes, settings):
     checks, ids, counts = [], set(), Counter()
     proc = encode_full.processor()
     with data.open("x") as output, (root / "subjects.jsonl").open("x") as subjects_file:
-        for kind, row in rows:
+        for row in rows:
             tid = row["task"]
             require(
                 tid in metadata and metadata[tid]["split"] == "train" and tid not in ids,
                 "Only distinct training subjects can enter S3",
             )
+            initial = template(episode.conversation([], short_task(metadata[tid])))
+            require(row["text"].startswith(initial), "Repair belongs to a different prompt")
             _, check = encode_full.encode(row, dest, proc)
-            require(kind == "regular" or check["supervised"] == 1, "Unexpected repair label")
+            require(check["supervised"] == 1, "Unexpected repair label")
             ids.add(tid)
-            counts[kind] += 1
+            counts["student"] += 1
             checks.append(check)
-            print(json.dumps({**row, "origin": kind}, ensure_ascii=False), file=output)
+            print(json.dumps({**row, "origin": "student"}, ensure_ascii=False), file=output)
             print(json.dumps(metadata[tid], ensure_ascii=False), file=subjects_file)
     require(counts == Counter(settings["counts"]) and counts["student"], "Missing student targets")
     info = {
@@ -191,9 +146,8 @@ def pack(root, rows, metadata, hashes, settings):
 def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
-    for field in ("data", "checkpoint", "repairs", "out"):
+    for field in ("data", "checkpoint", "tasks", "repairs", "out"):
         p.add_argument("--" + field, type=Path, required=True)
-    p.add_argument("--seed", type=int, default=1217)
     p.add_argument(
         "--approved", type=Path, help="Optional text file of reviewed task IDs, one per line"
     )
@@ -204,24 +158,25 @@ def main():
     summary = read(args.repairs / "summary.json")
     require(
         config["purpose"] == "repair"
+        and config.get("bank_sha256") == REPAIR_SHA256
         and config["parent"] == parent
         and summary["config"] == digest(args.repairs / "config.json"),
         "Wrong S2 repair batch",
     )
     accepted = summary["accepted"]
+    metadata = repair_metadata(args.data, args.tasks, config, accepted)
     if args.approved:
         approved = set(args.approved.read_text().splitlines())
         require(approved <= accepted.keys(), "Only verified students may be approved")
         accepted = {k: accepted[k] for k in sorted(approved)}
     require(accepted, "No replay-verified student repairs")
-    dataset = load(args.data, "agent")
-    metadata = {t["task"]: t for t in subjects(args.data, "agent")}
-    selected = choose(dataset, accepted, args.seed)
     settings = {
         "parent": parent,
         "teacher": config["teacher"],
-        "seed": args.seed,
-        "counts": selected[-1],
+        "bank_sha256": REPAIR_SHA256,
+        "tasks_sha256": config["tasks"],
+        "attempts": config["count"],
+        "counts": {"student": len(accepted)},
         "source": digest(args.repairs / "summary.json"),
         "approved": digest(args.approved) if args.approved else None,
     }
@@ -233,8 +188,9 @@ def main():
         dest = root / "agent"
         (dest / "images").mkdir(parents=True)
         hashes = {}
-        rows = examples(args.repairs, dataset, selected, accepted, dest, hashes)
+        rows = examples(args.repairs, accepted, dest, hashes)
         info = pack(root, rows, metadata, hashes, settings)
+        verify_selection(args.data, root, settings)
         root.rename(out)
     print(json.dumps({"counts": settings["counts"], "data": info}))
 

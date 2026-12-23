@@ -60,6 +60,72 @@ class ChainTests(unittest.TestCase):
                 ):
                     rollout.task_set(None, path, "validation")
 
+    def test_repair_dedup_is_by_prompt_even_on_another_canvas(self):
+        first = {"task": "new", "brief": "A sunrise over a pier.", "split": "train"}
+        old = dict(first, task="past", canvas={"width": 640})
+        similar = dict(old, brief="A sunrise over a pier with three boats.")
+        tasks.check_repair_split([first], [("single", [similar])])
+        for previous in ("single", "agent"):
+            with self.subTest(previous=previous), self.assertRaisesRegex(ValueError, previous):
+                tasks.check_repair_split([first], [(previous, [old])])
+        with self.assertRaisesRegex(ValueError, "prompt"):
+            tasks.check_repair_split([first, old], [])
+        with self.assertRaisesRegex(ValueError, "Non-training"):
+            tasks.check_repair_split([dict(first, split="validation")], [])
+
+    def test_repair_bank_is_pinned_and_mix_cannot_restore_old_tasks(self):
+        fresh = dict(
+            task="one",
+            brief="A tea kettle",
+            split="train",
+            language="en",
+            video_type=1,
+            canvas={**TASK["canvas"], "durationInFrames": 150},
+        )
+        second = dict(fresh, task="two", brief="A tea kettle on a moving tray")
+        old = dict(fresh, task="old", brief="Other training brief")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bank = root / "bank.jsonl"
+            bank.write_text("".join(json.dumps(t) + "\n" for t in (fresh, second)))
+            path = root / "tasks.jsonl"
+            digest = data.digest(bank)
+            with (
+                patch.dict(os.environ, MT_REPAIR_BANK=str(bank)),
+                patch.object(tasks, "REPAIR_SHA256", digest),
+                patch.object(tasks, "REPAIR_SIZE", 2),
+                patch.object(mix, "REPAIR_SHA256", digest),
+                patch.object(tasks, "subjects", return_value=[old]),
+            ):
+                pilot, stats = tasks.student_tasks(root, count=1)
+                self.assertEqual(pilot, [tasks.short_task(fresh)])
+                self.assertEqual(stats["eligible"], 2)
+                path.write_text(json.dumps(pilot[0]) + "\n")
+                config = {"tasks": data.digest(path), "count": 1}
+                self.assertEqual(mix.repair_metadata(root, path, config, {"one"}), {"one": fresh})
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    mix.repair_metadata(root, path, config, {"two"})
+                with self.assertRaisesRegex(ValueError, "must match"):
+                    mix.repair_metadata(root, path, dict(config, tasks="changed"), {"one"})
+                facts = {"counts": {"student": 1}, "bank_sha256": digest}
+                (root / "subjects.jsonl").write_text(json.dumps(fresh) + "\n")
+                mix.verify_selection(root, root, facts)
+                with self.assertRaisesRegex(ValueError, "Only distinct"):
+                    mix.verify_selection(
+                        root, root, dict(facts, counts={"student": 1, "regular": 1})
+                    )
+                (root / "subjects.jsonl").write_text(json.dumps(old) + "\n")
+                with self.assertRaisesRegex(ValueError, "Only distinct"):
+                    mix.verify_selection(root, root, facts)
+                path.write_text(json.dumps(tasks.short_task(old)) + "\n")
+                with self.assertRaisesRegex(ValueError, "forbidden"):
+                    rollout.task_set(root, path, "repair")
+                with self.assertRaisesRegex(ValueError, "forbidden"):
+                    mix.repair_metadata(root, path, config, {"old"})
+                bank.write_text("")
+                with self.assertRaisesRegex(ValueError, "Wrong repair bank"):
+                    tasks.student_tasks(root)
+
     def test_sampling_and_metrics(self):
         items = [
             {"task": str(i), "language": "zh" if i < 5 else "en", "video_type": 1}
@@ -144,7 +210,6 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual([bool(t["ignore"]) for t in row["turns"]], [True, True, False])
             self.assertNotIn("verdict: ACCEPT", row["text"])
             self.assertIn("verdict: REJECT", row["text"])
-            self.assertEqual(mix.prefix(row, 2)["text"], row["text"])
             data.write(dest / "target.json", row)
             data.write(
                 dest / "result.json",
@@ -159,8 +224,15 @@ class ReplayTests(unittest.TestCase):
             (pack / "agent/images").mkdir(parents=True)
             verified = {TASK["task_id"]: data.digest(dest / "result.json")}
             hashes = {}
-            rows = mix.examples(root, None, ([], [], {}), verified, pack / "agent", hashes)
-            subjects = {TASK["task_id"]: {"task": TASK["task_id"], "split": "train"}}
+            rows = mix.examples(root, verified, pack / "agent", hashes)
+            subjects = {
+                TASK["task_id"]: {
+                    "task": TASK["task_id"],
+                    "split": "train",
+                    "brief": TASK["prompt"],
+                    "canvas": TASK["canvas"],
+                }
+            }
             info = mix.pack(pack, rows, subjects, hashes, {"counts": {"student": 1}})
             self.assertEqual((info["rows"], info["images"], info["supervised"]), (1, 1, 1))
             dataset = mix.MotionSFT(pack, "agent", "repair")

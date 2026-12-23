@@ -12,7 +12,7 @@
 | SFT | [reader.py](workspace/video_pipeline/motion1000/singleturn/reader.py) → [encode_full.py](workspace/video_pipeline/motion1000/view1k/encode_full.py) → [model.py](workspace/video_pipeline/motion1000/training/model.py) | 读取已核验序列，展开图片和标签，只在受监督位置分块计算交叉熵 |
 | 阶段切换 | [lineage.py](workspace/video_pipeline/motion1000/training/lineage.py) 和 [processor.py](workspace/video_pipeline/motion1000/training/processor.py) | 验证模型来源、文件摘要、词表、模板和图像处理一致性 |
 | S3 和验证 | [rollout.py](workspace/video_pipeline/motion1000/training/rollout.py) | 在短片环境执行学生模型。采集时停在首次失败，验证时运行到终止 |
-| S3 | [repair.py](workspace/video_pipeline/motion1000/training/repair.py) → [mix.py](workspace/video_pipeline/motion1000/training/mix.py) | 重建故障现场，教师单次纠错，重放成功后混入普通轨迹并重新编码 |
+| S3 | [repair.py](workspace/video_pipeline/motion1000/training/repair.py) → [mix.py](workspace/video_pipeline/motion1000/training/mix.py) | 重建独立题单中的真实故障，只对重放成功的教师修复编码，拒绝旧题和重复行 |
 | S4 | [train_grpo.sh](scripts/train_grpo.sh) → [run_grpo.sh](workspace/video_pipeline/motion1000/rl/run_grpo.sh) | 检查 S3 完成标记和题单，启动 verl、四工具交互和组内奖励 |
 
 ## 查看命令行参数

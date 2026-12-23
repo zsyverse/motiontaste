@@ -16,6 +16,7 @@ from ..view1k.score_actions import parse
 from .data import digest, read, require, use_encoder, write
 from .lineage import artifacts, parent_info
 from .rollout import Policy, folder, pictures, task_set, template
+from .tasks import REPAIR_SHA256
 
 
 def student_state(task, work, parent):
@@ -140,6 +141,8 @@ def main():
         info["method"] == "full"
         and meta["purpose"] == "repair"
         and meta["parent"] == parent
+        and meta.get("bank_sha256") == REPAIR_SHA256
+        and meta["count"] == len(tasks)
         and meta["tasks"] == digest(args.tasks),
         "Wrong tasks or S2 parent",
     )

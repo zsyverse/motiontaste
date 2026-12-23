@@ -10,10 +10,10 @@
 |---|---|---|
 | 1　[Single-turn SFT](TRAINING.md#s1) | 2,000 道题的 4,100 个独立回答，包含计划、场景和直接生成 | `S1/model`，检查首稿与计划 |
 | 2　[Agent SFT](TRAINING.md#s2) | 4,815 条完整教师轨迹，按动作屏蔽失败回复，保留真实反馈 | `S2/model`，检查独立调用工具和交片 |
-| 3　[纠错 SFT](TRAINING.md#s3) | 在 S2 自己出错的状态上重放教师修复，补充教师自修复和及时交片样本 | `S3/model`，检查失败后恢复率与交片率 |
+| 3　[纠错 SFT](TRAINING.md#s3) | S2 尝试 1,000 道独立新题，只训练重放通过的教师修复 | `S3/model`，检查失败后恢复率与交片率 |
 | 4　[GRPO](TRAINING.md#s4) | 1,587 个独立训练需求，每题采样一组视频，按交片、需求覆盖和组内偏好更新 | `S4/checkpoints`，导出完整策略后与 S3 同题比较 |
 
-**从哪里开始**　先读[服务器手册](06_Experiments/SERVER_TASKS.md)。准备服务器上的 Qwen3.5-9B、`single.zip` 和 `agent.zip`，再验证训练输入。SFT 训练包、观察图、推理文本、密钥、生成视频和模型权重保存在授权服务器或私有存储里。GitHub 提供训练代码、配置、数据校验摘要和原有任务划分。完整训练与评测结果待实跑。
+**从哪里开始**　先读[服务器手册](06_Experiments/SERVER_TASKS.md)。先在服务器上准备 Qwen3.5-9B、`single.zip` 和 `agent.zip`。S3 另需服务器上的 `repair1k/bank.jsonl`，通过 `MT_REPAIR_BANK` 指定。题面、观察图、推理日志、密钥、生成视频和模型权重不随代码提交。GitHub 提供训练代码、配置、数据校验摘要和原有任务划分。完整训练与评测结果待实跑。
 
 ## 代码入口
 
@@ -26,7 +26,7 @@
 | [评测协议](05_Code/workspace/eval/EVALUATION.md) | 交片有效性、需求核对、偏好与盲评 |
 | [实验记录](06_Experiments/README.md) | 运行前后应保存的项目、指标和结果边界 |
 
-[MotionTaste-1K](https://huggingface.co/datasets/zhoushengyao/MotionTaste-1K) 和 [500 条 Agent 试训](05_Code/workspace/video_pipeline/motion1000/view1k/README.md) 可以用来了解早期实验。复现上表请使用本轮冻结的两份压缩包和对应的代码版本。
+[MotionTaste-1K](https://huggingface.co/datasets/zhoushengyao/MotionTaste-1K) 和 [500 条 Agent 试训](05_Code/workspace/video_pipeline/motion1000/view1k/README.md) 可以用来了解早期实验。复现时请核对[分阶段输入和文件摘要](06_Experiments/VERIFICATION.md)。
 
 ## 研究资料
 
